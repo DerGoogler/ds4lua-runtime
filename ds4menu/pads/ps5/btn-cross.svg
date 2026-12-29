@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="762 246 68 68" width="68" height="68"><g id="btn-cross">
+              <circle cx="796" cy="280" r="29" fill="#1a9fff" stroke="#cfeaff" stroke-width="2.4" />
+              <g stroke="#ffffff" stroke-width="3.6" stroke-linecap="round">
+                <line x1="782" y1="266" x2="810" y2="294" /><line x1="810" y1="266" x2="782" y2="294" />
+              </g>
+            </g>
+            </svg>

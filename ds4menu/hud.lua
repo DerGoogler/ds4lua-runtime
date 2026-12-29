@@ -1,6 +1,7 @@
 -- Things drawn or driven outside the menu: wheel, input display, lightbar effects, diagnostics.
 local D = require("ds4menu.data")
 local Style = require("ds4menu.style")
+local Pads = require("ds4menu.pads")
 local Lang = require("ds4menu.lang")
 local H = {}
 local floor, max, min = math.floor, math.max, math.min
@@ -78,95 +79,127 @@ function H.wheel(w, actions, labels, led, fade)
 end
 
 ---------------------------------------------------------------- input display
--- laid out on a 520 x 360 drawing; every position is the centre of its control
+H.padTypes = {"auto","ps5","edge","ps4","xbox","elite","switch","steam","generic"}
+H.padNames = {auto="Match button prompts", ps5="DualSense", edge="DualSense Edge", ps4="DualShock 4",
+  xbox="Xbox", elite="Xbox Elite", switch="Switch Pro", steam="Steam Controller", generic="Generic"}
+local byStyle = {ps5="ps5", ps4="ps4", xbox="xbox", xbox360="xbox", switch="switch", steamc="steam"}
+
+function H.padType(cfg)
+  if cfg.type == "auto" then return byStyle[D.style] or "generic" end
+  return Pads[cfg.type] and cfg.type or "edge"
+end
+
+-- the pressed artwork is Steam blue; other accent colours get recoloured copies
+local made = {}
+local function artwork(kind, file, r, g, b)
+  local original = "ds4menu/pads/" .. kind .. "/" .. file .. ".svg"
+  if file == "base" or (r == 26 and g == 159 and b == 255) then return original end
+  local hex = string.format("%02x%02x%02x", r, g, b)
+  local tinted = "ds4menu/pads/tint/" .. hex .. "-" .. kind .. "-" .. file .. ".svg"
+  if made[tinted] == nil then
+    made[tinted] = false
+    local text = runtime.readFile(original)
+    if text then
+      text = text:gsub("#1a9fff", "#" .. hex)
+      -- a very light accent needs dark symbols on top
+      if r * 0.3 + g * 0.6 + b * 0.1 > 170 then text = text:gsub("#ffffff", "#101318") end
+      made[tinted] = runtime.writeFile(tinted, text) == true
+    end
+  end
+  return made[tinted] and tinted or original
+end
+
+local function draw(path, x, y, w, h, fade)
+  overlay.image(path, floor(x + 0.5), floor(y + 0.5), max(1, floor(w + 0.5)), max(1, floor(h + 0.5)), fade)
+end
+
+-- draws one controller with its top left corner at x, y
+function H.pad(kind, x, y, width, s, led, upSign, fade)
+  local pad = Pads[kind]
+  local u = width / pad.w
+  local r, g, b = Style.accent(led)
+  local down = s.buttons
+  local function place(file, part, dx, dy)
+    draw(artwork(kind, file, r, g, b), x + (part.x + (dx or 0)) * u, y + (part.y + (dy or 0)) * u,
+      part.w * u, part.h * u, fade)
+  end
+  draw(artwork(kind, "base"), x, y, width, pad.h * u, fade)
+  for _, part in ipairs(pad.buttons) do
+    local id = part.id
+    if id == "l2" or id == "r2" then -- fills with the pull
+      local v = (s.triggers[id] or 0) / 255
+      if v == 0 and down[id] then v = 1 end
+      if v > 0.02 then
+        overlay.pushClip(floor(x + part.x * u), floor(y + part.y * u), max(1, floor(part.w * u * v + 0.5)), floor(part.h * u + 2))
+        place(part.file, part)
+        overlay.popClip()
+      end
+    elseif down[id] then place(part.file, part) end
+  end
+  local tp = s.touchpad
+  if pad.touch and tp and tp.active and tp.x then
+    local t = pad.touch
+    local size = 26 * u
+    overlay.color(244, 245, 248, floor(230 * fade))
+    overlay.fillEllipse(floor(x + (t.x + t.w * max(0, min(1, tp.x / 1920))) * u - size / 2),
+      floor(y + (t.y + t.h * max(0, min(1, (tp.y or 0) / 1080))) * u - size / 2), max(1, floor(size)), max(1, floor(size)))
+  end
+  for _, stick in ipairs({{"ls", "lx", "ly", "l3"}, {"rs", "rx", "ry", "r3"}}) do
+    local cap = pad[stick[1]]
+    if cap then
+      local dx = (s.axes[stick[2]] or 0) / 32767 * cap.reach
+      local dy = -(s.axes[stick[3]] or 0) * upSign / 32767 * cap.reach
+      place(stick[1] .. (down[stick[4]] and "-cap-on" or "-cap"), cap, dx, dy)
+    end
+  end
+  for _, label in ipairs(pad.labels) do
+    local size = max(7, floor(label.size * u * 1.5 + 0.5))
+    if label.id and down[label.id] then overlay.color(255, 255, 255, floor(255 * fade))
+    else overlay.color(143, 152, 160, floor(255 * fade)) end
+    Style.text(x + label.x * u - Style.width(label.text, size) / 2, y + label.y * u - size, label.text, size)
+  end
+  return pad.h * u
+end
+
 function H.input(cfg, s, led, upSign)
   local sw, sh = overlay.size()
-  local k = max(0.6, sh / 1080) * cfg.size / 100 * 0.85
-  local w, h = 520 * k, 360 * k
-  local ox = max(0, min(sw - w, cfg.x))
-  local oy = max(0, min(sh - h, sh - h - cfg.y))
+  local k = max(0.6, sh / 1080) * cfg.size / 100
+  local kind = H.padType(cfg)
+  local pad = Pads[kind]
+  local w = 480 * k
+  local artH = pad.h / pad.w * w
+  local m = cfg.background and 16 * k or 0
+  local valueH = cfg.values and 34 * k or 0
+  local boxW, boxH = w + 2 * m, artH + 2 * m + valueH
+  local x = max(0, min(sw - boxW, cfg.x))
+  local y = max(0, min(sh - boxH, sh - boxH - cfg.y))
   local fade = cfg.opacity / 255
-  local ar, ag, ab = Style.accent(led)
-  local b = s.buttons
-  local function X(v) return ox + v * k end
-  local function Y(v) return oy + v * k end
-  local function color(on, idle)
-    if on then return ar, ag, ab, floor(255 * fade) end
-    local c = idle or {48, 54, 72}
-    return c[1], c[2], c[3], floor(255 * fade)
+  if cfg.background then
+    Style.round(x, y, boxW, boxH, 4 * k, 23, 29, 37, floor(cfg.opacity * 0.92))
+    overlay.color(Style.accent(led))
+    Style.fill(x, y, boxW, max(1, 2 * k))
   end
-  local function pill(cx, cy, pw, ph, radius, on, idle)
-    local r, g, bb, a = color(on, idle)
-    Style.round(X(cx - pw/2), Y(cy - ph/2), pw * k, ph * k, radius * k, r, g, bb, a)
-  end
-  local function disc(cx, cy, d, on, idle)
-    overlay.color(color(on, idle))
-    local px = max(1, floor(d * k + 0.5))
-    overlay.fillEllipse(floor(X(cx) - px/2 + 0.5), floor(Y(cy) - px/2 + 0.5), px, px)
-  end
-  local function label(text, cx, cy, size, width)
-    centred(text, X(cx), Y(cy), max(7, floor(size * k + 0.5)), (width or 80) * k, floor(255 * fade))
-  end
-  local function icon(name, cx, cy, size) picture(D.icon(name), X(cx), Y(cy), size * k, fade) end
-
-  overlay.image("ds4menu/assets/pad.svg", floor(ox), floor(oy), floor(w), floor(h), fade)
-
-  for _, side in ipairs({{"l2", "l1", 108}, {"r2", "r1", 412}}) do
-    local trigger, bumper, cx = side[1], side[2], side[3]
-    pill(cx, 20, 96, 28, 9, false, {30, 34, 47})
-    local v = (s.triggers[trigger] or 0) / 255
-    if v > 0.02 then -- fills from the left with the pull
-      overlay.pushClip(floor(X(cx - 48)), floor(Y(6)), max(1, floor(96 * k * v)), floor(28 * k + 1))
-      pill(cx, 20, 96, 28, 9, true)
-      overlay.popClip()
+  H.pad(kind, x + m, y + m, w, s, led, upSign, fade)
+  if cfg.values then
+    if not cfg.background then
+      Style.round(x + m, y + m + artH, w, valueH, 4 * k, 23, 29, 37, floor(cfg.opacity * 0.85))
     end
-    label(D.label(trigger), cx, 20, 15)
-    pill(cx, 52, 108, 20, 8, b[bumper])
-    label(D.label(bumper), cx, 52, 13)
-  end
-
-  -- d-pad
-  for _, d in ipairs({{"dpadUp", 105, 113, 28, 34}, {"dpadDown", 105, 161, 28, 34},
-      {"dpadLeft", 81, 137, 34, 28}, {"dpadRight", 129, 137, 34, 28}}) do
-    pill(d[2], d[3], d[4], d[5], 7, b[d[1]])
-  end
-  pill(105, 137, 28, 28, 0, false)
-
-  for _, f in ipairs({{"triangle", 415, 101}, {"circle", 451, 137}, {"cross", 415, 173}, {"square", 379, 137}}) do
-    if b[f[1]] then disc(f[2], f[3], 46, true) end
-    icon(f[1], f[2], f[3], 36)
-  end
-
-  -- touchpad with the finger position
-  pill(260, 112, 164, 84, 14, b.touchpad, {33, 38, 52})
-  local tp = s.touchpad
-  if tp and tp.active and tp.x then
-    disc(186 + 148 * max(0, min(1, tp.x / 1920)), 78 + 68 * max(0, min(1, (tp.y or 0) / 1080)), 14, false, {244, 245, 248})
-  end
-  pill(158, 92, 18, 34, 9, b.share)
-  pill(362, 92, 18, 34, 9, b.options)
-
-  for _, stick in ipairs({{186, "lx", "ly", "l3"}, {334, "rx", "ry", "r3"}}) do
-    local cx, cy = stick[1], 201
-    disc(cx, cy, 72, false, {14, 16, 23})
-    local dx = (s.axes[stick[2]] or 0) / 32767
-    local dy = (s.axes[stick[3]] or 0) * upSign / 32767
-    disc(cx + dx * 16, cy - dy * 16, 46, b[stick[4]], {62, 70, 94})
-    disc(cx + dx * 16, cy - dy * 16, 16, true)
-  end
-
-  if b.ps then disc(260, 188, 38, true) end
-  icon("ps", 260, 188, 28)
-  pill(260, 222, 36, 12, 6, b.mute)
-
-  if cfg.edge then -- DualSense Edge
-    for _, e in ipairs({{"fnl", 186, "FN"}, {"fnr", 334, "FN"}}) do
-      pill(e[2], 249, 46, 17, 8, b[e[1]])
-      label(e[3], e[2], 249, 11)
-    end
-    for _, e in ipairs({{"blp", 62, "BACK L"}, {"brp", 458, "BACK R"}}) do
-      pill(e[2], 276, 64, 26, 12, b[e[1]])
-      label(e[3], e[2], 276, 12, 62)
+    local function axis(name) return string.format("%+.2f", (s.axes[name] or 0) / 32767) end
+    local cells = {
+      {"L2", floor((s.triggers.l2 or 0) / 2.55 + 0.5) .. "%"},
+      {"LS", axis("lx") .. " " .. axis("ly")},
+      {"RS", axis("rx") .. " " .. axis("ry")},
+      {"R2", floor((s.triggers.r2 or 0) / 2.55 + 0.5) .. "%"},
+    }
+    local size = max(8, floor(14 * k + 0.5))
+    local cx = x + m
+    for i, cell in ipairs(cells) do
+      local cw = w * ((i == 2 or i == 3) and 0.33 or 0.17)
+      overlay.color(143, 152, 160, floor(255 * fade))
+      Style.text(cx + 6 * k, y + m + artH + 8 * k, cell[1], size)
+      overlay.color(244, 245, 248, floor(255 * fade))
+      Style.text(cx + 6 * k + Style.width(cell[1] .. "  ", size), y + m + artH + 8 * k, cell[2], size)
+      cx = cx + cw
     end
   end
 end

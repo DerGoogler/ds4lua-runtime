@@ -1296,6 +1296,16 @@ local function drawStickViz(viz, key, accent)
   text(1016, 174, string.format("Y %+.2f", outY), 17)
 end
 
+-- live preview of the chosen controller
+local function drawPadViz()
+  local c = A.data.display
+  round(294, 96, 850, 232, 3, card)
+  local kind = H.padType(c)
+  H.pad(kind, X(554), Y(104), 330*k, lastState or state, P().led, E.upSign, 1)
+  text(312, 108, H.padNames[kind], 17)
+  text(312, 134, "Press anything to test it.", 13, muted)
+end
+
 local function drawTriggerViz(viz, key, accent)
   local c, s = viz.cfg, lastState or state
   local raw = s.triggers[viz.side] or 0
@@ -1667,7 +1677,9 @@ function M.draw()
     local function rowY(n) return listY + (n - at) * 64 end
     if viz then
       local selected = rows[i] and rows[i].field
-      if viz.kind == "stick" then drawStickViz(viz, selected, accent) else drawTriggerViz(viz, selected, accent) end
+      if viz.kind == "stick" then drawStickViz(viz, selected, accent)
+      elseif viz.kind == "pad" then drawPadViz()
+      else drawTriggerViz(viz, selected, accent) end
     end
     overlay.pushClip(X(290), Y(listY), S(866), S(visible * 64 - 4))
     for n = first, last do round(294, rowY(n), 850, 60, 3, card) end

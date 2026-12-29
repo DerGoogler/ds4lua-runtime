@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="463 71 74 74" width="74" height="74"><g id="btn-xbox">
+              <circle cx="500" cy="108" r="32" fill="#1a9fff" stroke="#cfeaff" stroke-width="2.4" />
+              <g stroke="#ffffff" stroke-width="6" stroke-linecap="round" fill="none">
+                <path d="M 480,88 C 492,98 508,118 520,128" />
+                <path d="M 520,88 C 508,98 492,118 480,128" />
+              </g>
+            </g>
+            
+            </svg>

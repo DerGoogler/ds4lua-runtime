@@ -120,7 +120,8 @@ local function setXboxButtons(state, a, b, x, y, lb, rb, view, menu, ls, rs, gui
 
     buttons.l1 = lb == true
     buttons.r1 = rb == true
-    buttons.view = view == true
+    --buttons.view = view == true
+    buttons.share = view == true
     buttons.options = menu == true
     buttons.menu = buttons.options
     buttons.l3 = ls == true
@@ -128,7 +129,7 @@ local function setXboxButtons(state, a, b, x, y, lb, rb, view, menu, ls, rs, gui
 
     -- Bind Xbox Share to Mute (and mirror to share alias).
     buttons.mute = share == true
-    buttons.share = buttons.mute
+    --buttons.share = buttons.mute
 
     buttons.guide = guide == true
     buttons.ps = buttons.guide
@@ -206,7 +207,7 @@ local function parseXInput(report, len)
         bit.band(buttonsMask, 0x0040) ~= 0,               -- LS
         bit.band(buttonsMask, 0x0080) ~= 0,               -- RS
         bit.band(buttonsMask, 0x0400) ~= 0,               -- Guide / PS
-        bit.band(buttonsMask, 0x0800) ~= 0      -- Share -> Mute
+        bit.band(buttonsMask, 0x0800) ~= 0                -- Share -> Mute
     )
 
     state.triggers.l2 = scaleTrigger(readByte(report, 3), 255)
@@ -265,7 +266,7 @@ local function parseBluetooth(report, len)
         bit.band(b1, 0x02) ~= 0, -- Left stick click
         bit.band(b1, 0x04) ~= 0, -- Right stick click
         false,
-        share
+        bit.band(b0, 0x01) ~= 0  -- Share / Mute
     )
 
     state.minimal = false

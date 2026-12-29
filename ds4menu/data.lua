@@ -140,7 +140,7 @@ D.colors = {{"Blue",0,90,255},{"Red",255,20,20},{"Green",0,220,80},{"Orange",255
   {"Purple",150,40,255},{"Pink",255,40,160},{"Cyan",0,210,230},{"White",255,255,255}}
 
 -- settings shared by all profiles
-function D.newDisplay() return {on=false, x=30, y=30, size=100, opacity=230, edge=true} end
+function D.newDisplay() return {on=false, type="edge", x=30, y=30, size=100, opacity=240, background=true, values=false} end
 function D.newKeyboard()
   return {layout="QWERTY", position="Center", size=55, x=0, y=0, bg=235, accents=false, stickMove=false}
 end

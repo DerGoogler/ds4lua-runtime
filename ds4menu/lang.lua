@@ -419,6 +419,12 @@ Save and close|Speichern und schließen
 Discard changes|Änderungen verwerfen
 Keep editing|Weiter bearbeiten
 Normal click|Normaler Klick
+Match button prompts|Wie die Tastensymbole
+Which controller is drawn.|Welcher Controller gezeichnet wird.
+Background panel|Hintergrundfläche
+Show values|Werte anzeigen
+Trigger pull and stick positions under the controller.|Triggerzug und Stickposition unter dem Controller.
+Press anything to test it.|Drücke etwas zum Testen.
 DS4LUA SETTINGS|DS4LUA EINSTELLUNGEN
 Coloured face buttons|Farbige Aktionstasten
 PlayStation and Xbox styles only.|Nur bei PlayStation und Xbox.

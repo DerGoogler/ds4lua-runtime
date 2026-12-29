@@ -166,13 +166,15 @@ return function(ui)
   end
 
   local function displayScreen()
-    push({title="Input display", shared=true, rows=function()
+    push({title="Input display", shared=true, viz={kind="pad"}, rows=function()
       local c = A().data.display
       return {
         flag("Show input display", c, "on", "Draws your controller on screen while you play."),
         number("Size", c, "size", 50, 200, 5, nil, " %"),
         number("Opacity", c, "opacity", 60, 255, 5),
-        flag("Show Edge buttons", c, "edge", "Fn and back buttons of the DualSense Edge."),
+        choice("Controller", c, "type", H.padTypes, H.padNames, "Which controller is drawn."),
+        flag("Background panel", c, "background"),
+        flag("Show values", c, "values", "Trigger pull and stick positions under the controller."),
         row("Position on screen", c.x .. ", " .. c.y, "Move it with the D-pad.", {select=function()
           push({kind="preview", of="display", title="Input display"}) end}),
         row("Add shortcut", "", "Shows or hides it. Works in every profile.", {select=function()

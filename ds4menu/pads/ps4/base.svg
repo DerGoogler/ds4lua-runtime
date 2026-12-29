@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620"><defs><linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#343c4a" /><stop offset="0.55" stop-color="#222833" /><stop offset="1" stop-color="#171c25" /></linearGradient></defs><g id="btn-l2">
+              <path d="M 150,52 Q 208,24 270,42 L 266,64 L 154,68 Z" fill="#0e131b" stroke="#6c7a89" stroke-width="2.5" stroke-linejoin="round" />
+              </g>
+            <g id="btn-r2">
+              <path d="M 850,52 Q 792,24 730,42 L 734,64 L 846,68 Z" fill="#0e131b" stroke="#6c7a89" stroke-width="2.5" stroke-linejoin="round" />
+              </g>
+            <g id="btn-l1">
+              <path d="M 142,66 Q 210,48 274,62 L 272,78 Q 208,68 140,80 Z" fill="#0e131b" stroke="#6c7a89" stroke-width="2.5" stroke-linejoin="round" />
+            </g>
+            <g id="btn-r1">
+              <path d="M 858,66 Q 790,48 726,62 L 728,78 Q 792,68 860,80 Z" fill="#0e131b" stroke="#6c7a89" stroke-width="2.5" stroke-linejoin="round" />
+            </g>
+            <g id="part-body-shell">
+              <path d="M 140,78 C 205,66 280,72 340,72 L 660,72 C 720,72 795,66 860,78 C 908,136 958,280 960,445 C 960,550 905,606 832,602 C 774,598 730,540 698,425 C 676,435 642,438 615,428 C 584,418 552,418 500,418 C 448,418 416,418 385,428 C 358,438 324,435 302,425 C 270,540 226,598 168,602 C 95,606 40,550 40,445 C 42,280 92,136 140,78 Z" fill="#000000" fill-opacity="0.38" transform="translate(0 12)" /><path d="M 140,78 C 205,66 280,72 340,72 L 660,72 C 720,72 795,66 860,78 C 908,136 958,280 960,445 C 960,550 905,606 832,602 C 774,598 730,540 698,425 C 676,435 642,438 615,428 C 584,418 552,418 500,418 C 448,418 416,418 385,428 C 358,438 324,435 302,425 C 270,540 226,598 168,602 C 95,606 40,550 40,445 C 42,280 92,136 140,78 Z" fill="url(#body)" stroke="#7d8a9c" stroke-width="3" stroke-linejoin="round" />
+              
+              <circle cx="204" cy="212" r="108" fill="none" stroke="#6c7a89" stroke-width="1.6" opacity="0.5" />
+              <circle cx="796" cy="212" r="108" fill="none" stroke="#6c7a89" stroke-width="1.6" opacity="0.5" />
+              
+              <circle cx="344" cy="336" r="88" fill="#0b0f16" stroke="#6c7a89" stroke-width="2" />
+              <circle cx="656" cy="336" r="88" fill="#0b0f16" stroke="#6c7a89" stroke-width="2" />
+              
+              <g fill="none" stroke="#6c7a89" stroke-width="1.4" opacity="0.8">
+                <circle cx="468" cy="264" r="4.5" /><circle cx="484" cy="264" r="4.5" /><circle cx="500" cy="264" r="4.5" /><circle cx="516" cy="264" r="4.5" /><circle cx="532" cy="264" r="4.5" />
+                <circle cx="476" cy="278" r="4.5" /><circle cx="492" cy="278" r="4.5" /><circle cx="508" cy="278" r="4.5" /><circle cx="524" cy="278" r="4.5" />
+                <circle cx="484" cy="292" r="4.5" /><circle cx="500" cy="292" r="4.5" /><circle cx="516" cy="292" r="4.5" />
+              </g>
+            </g>
+            <g id="btn-touchpad">
+              <rect x="342" y="74" width="316" height="162" rx="18" fill="#0e131b" stroke="#6c7a89" stroke-width="2.6" />
+            </g>
+            <g id="btn-share">
+              <rect x="288" y="96" width="28" height="52" rx="14" fill="#0e131b" stroke="#6c7a89" stroke-width="2.2" />
+            </g>
+            <g id="btn-options">
+              <rect x="684" y="96" width="28" height="52" rx="14" fill="#0e131b" stroke="#6c7a89" stroke-width="2.2" />
+            </g>
+            
+            <g id="btn-dpad-up">
+              <path d="M 184,136 L 224,136 Q 232,136 232,144 L 232,178 L 204,204 L 176,178 L 176,144 Q 176,136 184,136 Z" fill="#0e131b" stroke="#6c7a89" stroke-width="2.4" stroke-linejoin="round" />
+              <polygon points="204,116 194,129 214,129" fill="none" stroke="#6c7a89" stroke-width="1.5" />
+            </g>
+            <g id="btn-dpad-down">
+              <path d="M 204,220 L 232,246 L 232,280 Q 232,288 224,288 L 184,288 Q 176,288 176,280 L 176,246 Z" fill="#0e131b" stroke="#6c7a89" stroke-width="2.4" stroke-linejoin="round" />
+              <polygon points="204,308 194,295 214,295" fill="none" stroke="#6c7a89" stroke-width="1.5" />
+            </g>
+            <g id="btn-dpad-left">
+              <path d="M 128,184 L 162,184 L 188,212 L 162,240 L 128,240 Q 120,240 120,232 L 120,192 Q 120,184 128,184 Z" fill="#0e131b" stroke="#6c7a89" stroke-width="2.4" stroke-linejoin="round" />
+              <polygon points="100,212 113,202 113,222" fill="none" stroke="#6c7a89" stroke-width="1.5" />
+            </g>
+            <g id="btn-dpad-right">
+              <path d="M 220,212 L 246,184 L 280,184 Q 288,184 288,192 L 288,232 Q 288,240 280,240 L 246,240 Z" fill="#0e131b" stroke="#6c7a89" stroke-width="2.4" stroke-linejoin="round" />
+              <polygon points="308,212 295,202 295,222" fill="none" stroke="#6c7a89" stroke-width="1.5" />
+            </g>
+            
+            <g id="btn-triangle">
+              <circle cx="796" cy="148" r="29" fill="#0e131b" stroke="#6c7a89" stroke-width="2.4" />
+              <polygon points="796,130 779,160 813,160" fill="none" stroke="#4dd0c8" stroke-width="3.6" stroke-linejoin="round" />
+            </g>
+            <g id="btn-circle">
+              <circle cx="860" cy="212" r="29" fill="#0e131b" stroke="#6c7a89" stroke-width="2.4" />
+              <circle cx="860" cy="212" r="15.5" fill="none" stroke="#f27c7c" stroke-width="3.6" />
+            </g>
+            <g id="btn-cross">
+              <circle cx="796" cy="276" r="29" fill="#0e131b" stroke="#6c7a89" stroke-width="2.4" />
+              <g stroke="#7f94d8" stroke-width="3.6" stroke-linecap="round">
+                <line x1="782" y1="262" x2="810" y2="290" /><line x1="810" y1="262" x2="782" y2="290" />
+              </g>
+            </g>
+            <g id="btn-square">
+              <circle cx="732" cy="212" r="29" fill="#0e131b" stroke="#6c7a89" stroke-width="2.4" />
+              <rect x="718" y="198" width="28" height="28" rx="1.5" fill="none" stroke="#e4a3d1" stroke-width="3.6" />
+            </g>
+            
+            <g id="btn-l3">
+              <circle cx="344" cy="336" r="56" fill="none" stroke="#6c7a89" stroke-width="1.6" opacity="0.6" />
+              </g>
+            <g id="btn-r3">
+              <circle cx="656" cy="336" r="56" fill="none" stroke="#6c7a89" stroke-width="1.6" opacity="0.6" />
+              </g>
+            <g id="btn-ps">
+              <circle cx="500" cy="348" r="24" fill="#0e131b" stroke="#6c7a89" stroke-width="2.2" />
+              <path fill="#6c7a89" d="M 493,332 L 493,360 L 499,362 L 499,340 C 499,337 502,337 502,340 L 502,348 C 508,350 512,348 512,342 C 512,336 508,333 502,331 L 493,332 Z" />
+              <path fill="#6c7a89" d="M 482,354 C 479,355 478,358 481,359 C 484,360 489,359 492,358 L 492,354 L 487,356 L 492,352 L 492,348 L 482,354 Z" />
+              <path fill="#6c7a89" d="M 518,352 C 515,351 510,351 506,353 L 501,355 L 501,358 L 508,356 L 501,360 L 501,363 L 516,358 C 520,356 521,353 518,352 Z" />
+            </g>
+          </svg>
