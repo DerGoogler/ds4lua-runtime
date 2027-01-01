@@ -13,11 +13,11 @@ local KeyOutput = {set = function(_, vk, down) if down then keyboard.press(vk) e
 
 local Icons = {}
 local iconFiles = {rightStick = "r-stick", r3 = "r-stick-press"}
-function Icons.draw(name, x, y, size)
+function Icons.draw(name, x, y, size, opacity)
     overlay.image(D.file(iconFiles[name] or name),
-        math.floor(x), math.floor(y), math.floor(size), math.floor(size))
+        math.floor(x), math.floor(y), math.floor(size), math.floor(size), opacity or 1)
 end
-local function layoutPrompts(list, width, size, draw, x, y)
+local function layoutPrompts(list, width, size, draw, x, y, opacity)
     local icon, cx, line = size * 1.7, 0, 0
     for _, p in ipairs(list) do
         local w = #p[1] * (icon + 2) + Style.width(p[2], size) + 4
@@ -25,10 +25,10 @@ local function layoutPrompts(list, width, size, draw, x, y)
         if draw then
             local px = x + cx
             for _, name in ipairs(p[1]) do
-                Icons.draw(name, px, y + line * (icon + 4), icon)
+                Icons.draw(name, px, y + line * (icon + 4), icon, opacity)
                 px = px + icon + 2
             end
-            overlay.color(143, 152, 160)
+            overlay.color(143, 152, 160, math.floor(255 * (opacity or 1)))
             Style.text(px + 2, y + line * (icon + 4) + 2, p[2], size)
         end
         cx = cx + w + 14
@@ -36,7 +36,7 @@ local function layoutPrompts(list, width, size, draw, x, y)
     return math.ceil((line + 1) * (icon + 4))
 end
 function Icons.promptsHeight(list, width, size) return layoutPrompts(list, width, size, false) end
-function Icons.drawPrompts(list, x, y, width, size) layoutPrompts(list, width, size, true, x, y) end
+function Icons.drawPrompts(list, x, y, width, size, opacity) layoutPrompts(list, width, size, true, x, y, opacity) end
 
 local M = {}
 local layouts = {
@@ -90,14 +90,15 @@ local accents = {
       { "ü", "Ü", "VK_OEM_7", true, "VK_U" }, { "ñ", "Ñ", "VK_OEM_3", true, "VK_N" } },
 }
 local controls = { "dpadUp", "dpadDown", "dpadLeft", "dpadRight", "cross", "circle",
-    "square", "triangle", "l1", "r1", "l2", "r2", "r3", "options", "touchpad" }
+    "square", "triangle", "l1", "r1", "l2", "r2", "options", "touchpad" }
 local prompts = {
     { { "dpad" }, "Move" }, { { "cross" }, "Select" }, { { "circle" }, "Close" },
-    { { "r3" }, "Motion" },
+    { { "rightStick" }, "Move window" },
 }
 local source = {}
 local open, waiting, ready, uppercase, page = false, false, false, false, 1
-local motion, motionUnavailable, motionX, motionY = false, false, 0, 0
+local flash, flashAt, shownAt, closedAt, lastDraw = nil, 0, nil, nil, nil
+local highlight = {}
 local moveX, moveY = 0, 0
 local row, column = 3, 5
 local held, word = {}, ""
@@ -280,29 +281,6 @@ local function emit(item, settings)
     end
 end
 
-local function motionDirection(state, dt)
-    if not motion then return 0, 0 end
-    local gyro = state.gyro and state.gyro.dps
-    if not gyro or type(gyro.yaw) ~= "number" or type(gyro.pitch) ~= "number" then
-        motion, motionUnavailable = false, true
-        return 0, 0
-    end
-    local seconds = math.min(math.max(dt or 0, 0), 0.1)
-    if math.abs(gyro.yaw) > 3 then motionX = motionX + gyro.yaw * seconds end
-    if math.abs(gyro.pitch) > 3 then motionY = motionY + gyro.pitch * seconds end
-    if math.abs(motionX) >= 8 then
-        local dx = motionX > 0 and 1 or -1
-        motionX = 0
-        return dx, 0
-    end
-    if math.abs(motionY) >= 8 then
-        local dy = motionY > 0 and 1 or -1
-        motionY = 0
-        return 0, dy
-    end
-    return 0, 0
-end
-
 local positions = {
     ["Center"] = { 0, 0 }, ["Top left"] = { -1, -1 }, ["Top center"] = { 0, -1 },
     ["Top right"] = { 1, -1 }, ["Middle left"] = { -1, 0 }, ["Middle right"] = { 1, 0 },
@@ -316,10 +294,6 @@ local function geometry(settings, preview)
     local size = math.max(8, math.min(48, math.floor(width / 24), math.floor(h / 18)))
     local promptSize = math.max(7, math.min(18, math.floor(size * 0.6)))
     local activePrompts = prompts
-    if settings.stickMove then
-        activePrompts = { prompts[1], prompts[2], prompts[3], prompts[4],
-            { { "rightStick" }, "Move panel" } }
-    end
     local promptHeight = Icons.promptsHeight(activePrompts, width - 20, promptSize, settings.font)
     local header = size + 22
     local cellHeight = math.max(10, math.min(math.floor(width / 16),
@@ -344,8 +318,7 @@ local function axis(value)
 end
 
 local function stickDirection(state, settings)
-    if not settings.stickMove then return 0, 0 end
-    local axes = state.axes or {}
+        local axes = state.axes or {}
     return axis(axes.rx), axis(axes.ry)
 end
 
@@ -362,13 +335,19 @@ end
 
 function M.show(settings)
     open, ready, waiting, uppercase, page = true, false, false, false, 1
-    motion, motionUnavailable, motionX, motionY, word = false, false, 0, 0, ""
+    word = ""
+    shownAt, closedAt, flash = nil, nil, nil
+    highlight = {}
     moveX, moveY = 0, 0
     held = {}
     selectG(settings)
 end
 
 function M.isActive() return open or waiting end
+-- still on screen while it slides away
+function M.isVisible() return open or (closedAt ~= nil and runtime.now() - closedAt < 160) end
+-- how far the right stick has moved it since it opened
+function M.offset() return moveX, moveY end
 
 function M.run(state, dt, settings)
     local buttons = state.buttons
@@ -384,24 +363,23 @@ function M.run(state, dt, settings)
         return true
     end
 
-    if pressed(buttons, "circle", dt) then open, waiting = false, true return true end
+    if pressed(buttons, "circle", dt) then open, waiting, closedAt = false, true, runtime.now() return true end
     movePanel(state, dt, settings)
-    if pressed(buttons, "r3", dt) then
-        motion, motionUnavailable, motionX, motionY = not motion, false, 0, 0
-    end
     local current = rows(settings)
     local dy = (pressed(buttons, "dpadDown", dt, true) and 1 or 0)
         - (pressed(buttons, "dpadUp", dt, true) and 1 or 0)
     local dx = (pressed(buttons, "dpadRight", dt, true) and 1 or 0)
         - (pressed(buttons, "dpadLeft", dt, true) and 1 or 0)
-    if dx == 0 and dy == 0 then dx, dy = motionDirection(state, dt) end
     if dx ~= 0 or dy ~= 0 then move(current, dx, dy) end
     if pressed(buttons, "touchpad", dt) then emit(action("", "symbols"), settings) end
     local l2 = pressed(buttons, "l2", dt)
     local r2 = pressed(buttons, "r2", dt)
     if l2 or r2 then emit(action("", "shift"), settings) end
     current = rows(settings)
-    if pressed(buttons, "cross", dt, true) then emit(current[row][column], settings) end
+    if pressed(buttons, "cross", dt, true) then
+        flash, flashAt = row .. ":" .. column, runtime.now()
+        emit(current[row][column], settings)
+    end
     if not open then return true end
     if pressed(buttons, "square", dt, true) then emit(action("", "back"), settings) end
     if pressed(buttons, "triangle", dt, true) then emit(action("", "space"), settings) end
@@ -415,30 +393,42 @@ function M.run(state, dt, settings)
 end
 
 function M.cancel()
-    open, waiting, ready, motion = false, false, false, false
+    open, waiting, ready, closedAt = false, false, false, nil
     held, word = {}, ""
 end
 
 local function draw(settings, preview)
-    if not open and not preview then return end
+    if not preview and not M.isVisible() then return end
     local g = geometry(settings, preview)
     local w, h, width, height = g.w, g.h, g.width, g.height
     local current, size, header, cellHeight = g.current, g.size, g.header, g.cellHeight
     local x = math.max(0, math.min(w - width, math.floor(g.baseX + (preview and 0 or moveX))))
     local y = math.max(0, math.min(h - height, math.floor(g.baseY + (preview and 0 or moveY))))
+    local now = runtime.now()
+    local frame = math.max(0, math.min(0.1, (now - (lastDraw or now)) / 1000))
+    lastDraw = now
+    -- rise and fade in, sink and fade out
+    local t = 1
+    if settings.anim and not preview then
+        shownAt = shownAt or now
+        t = math.min(1, (now - shownAt) / 180)
+        if not open and closedAt then t = math.max(0, 1 - (now - closedAt) / 160) end
+    end
+    y = y + math.floor((1 - t) * (1 - t) * 90)
+    local function alpha(a) return math.floor(a * t) end
     local selectedRow, selectedColumn = row, column
     if preview then selectedRow, selectedColumn = positionG(settings) end
     local ar, ag, ab = settings.accent[1], settings.accent[2], settings.accent[3]
-    Style.round(x, y, width, height, 4, 23, 29, 37, settings.bg)
+    -- the same see-through window as the settings menu
+    Style.round(x, y, width, height, 4, 23, 29, 37, alpha(settings.bg))
+    overlay.color(ar, ag, ab, alpha(255))
+    Style.fill(x, y, width, 2)
     local title = "Keyboard"
     if not preview and page == 2 then title = "Symbols" end
     if not preview and page == 3 then title = "Accents" end
-    if not preview and motion then title = title .. "  |  motion on"
-    elseif not preview and motionUnavailable then title = title .. "  |  no gyro" end
-    overlay.color(ar, ag, ab)
-    overlay.fillEllipse(x + 14, y + math.floor(header / 2) - 5, 10, 10)
-    overlay.color(244, 245, 248)
-    Style.text(x + 34, y + (header - size) / 2 - 3, title, size)
+    overlay.color(244, 245, 248, alpha(255))
+    Style.text(x + 14, y + (header - size) / 2 - 2, title, size)
+    local cells, target = {}, nil
     for iy, line in ipairs(current) do
         local total = 0
         for _, item in ipairs(line) do total = total + (item.width or 1) end
@@ -446,28 +436,47 @@ local function draw(settings, preview)
         local left = x + (width - total * unit) / 2
         for ix, item in ipairs(line) do
             local itemWidth = unit * (item.width or 1)
-            local cx, cy = math.floor(left), y + header + (iy - 1) * cellHeight
-            local kw, kh = math.max(1, math.floor(itemWidth) - 4), math.max(1, cellHeight - 4)
-            if iy == selectedRow and ix == selectedColumn then
-                Style.round(cx, cy, kw, kh, 3, ar, ag, ab)
-            else
-                overlay.color(44, 49, 58)
-                overlay.fillRect(cx, cy, kw, kh)
-            end
-            local textSize = math.min(size, math.floor(cellHeight * 0.55))
-            while textSize > 6 and Style.width(item.label, textSize) > math.max(1, itemWidth - 8) do
-                textSize = textSize - 1
-            end
-            local tw, th = overlay.measureText(item.label, textSize, Style.font)
-            overlay.color(255, 255, 255)
-            Style.text(cx + (itemWidth - tw) / 2, cy + (cellHeight - th) / 2, item.label, textSize)
-            if item.icon then
-                Icons.draw(item.icon, cx + 2, cy + 2, math.max(8, math.min(18, math.floor(cellHeight * 0.28))))
-            end
+            local c = {item=item, x=math.floor(left), y=y + header + (iy - 1) * cellHeight, full=itemWidth,
+                w=math.max(1, math.floor(itemWidth) - 4), h=math.max(1, cellHeight - 4), id=iy .. ":" .. ix}
+            cells[#cells+1] = c
+            if iy == selectedRow and ix == selectedColumn then target = c end
+            overlay.color(44, 49, 58, alpha(235))
+            overlay.fillRect(c.x, c.y, c.w, c.h)
             left = left + itemWidth
         end
     end
-    Icons.drawPrompts(g.prompts, x + 10, y + height - g.promptHeight - 10, width - 20, g.promptSize)
+    if target then
+        -- the highlight glides from key to key (stored relative to the window, so moving it doesn't smear)
+        local goal = {x=target.x - x, y=target.y - y, w=target.w, h=target.h}
+        for k, v in pairs(goal) do
+            local cur = highlight[k] or v
+            if settings.anim then cur = cur + (v - cur) * (1 - math.exp(-frame * 24)) else cur = v end
+            if math.abs(v - cur) < 0.7 then cur = v end
+            highlight[k] = cur
+        end
+        Style.round(x + highlight.x, y + highlight.y, highlight.w, highlight.h, 3, ar, ag, ab, alpha(255))
+    end
+    for _, c in ipairs(cells) do
+        if flash == c.id and settings.anim then
+            local f = 1 - (now - flashAt) / 180
+            if f > 0 then
+                overlay.color(255, 255, 255, alpha(math.floor(150 * f)))
+                overlay.fillRect(c.x, c.y, c.w, c.h)
+            end
+        end
+        local item = c.item
+        local textSize = math.min(size, math.floor(cellHeight * 0.55))
+        while textSize > 6 and Style.width(item.label, textSize) > math.max(1, c.full - 8) do
+            textSize = textSize - 1
+        end
+        local tw, th = overlay.measureText(item.label, textSize, Style.font)
+        overlay.color(255, 255, 255, alpha(255))
+        Style.text(c.x + (c.full - tw) / 2, c.y + (cellHeight - th) / 2, item.label, textSize)
+        if item.icon then
+            Icons.draw(item.icon, c.x + 2, c.y + 2, math.max(8, math.min(18, math.floor(cellHeight * 0.28))), t)
+        end
+    end
+    Icons.drawPrompts(g.prompts, x + 10, y + height - g.promptHeight - 10, width - 20, g.promptSize, t)
 end
 
 function M.draw(settings) draw(settings, false) end

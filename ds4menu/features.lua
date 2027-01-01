@@ -1,5 +1,6 @@
 -- In-game logic: radial wheel, sniper button, flick stick, tilt steering, macros and typing.
 local F = {}
+local Macro = require("ds4menu.macro")
 local atan2 = math.atan2 or math.atan
 local sqrt, floor, abs, min, max = math.sqrt, math.floor, math.abs, math.min, math.max
 local function clamp(v, a, b) return v < a and a or v > b and b or v end
@@ -16,24 +17,45 @@ end
 F.reset()
 
 ---------------------------------------------------------------- radial wheel
--- returns the chosen action when the button is let go, and whether to send a normal tap
+local pageOf = setmetatable({}, {__mode="k"}) -- the page each wheel was left on
+
+-- returns the chosen action when the button is let go, and whether to send a normal tap.
+-- While open, L1 / R1 turn the pages; those buttons are reported so they stay out of the game.
 function F.wheel(p, down, rawX, rawY, dt)
   local w = p.wheel
   if w.button == "none" then wheel.open = false return end
+  local pages = w.pages
+  local page = math.max(1, math.min(pageOf[w] or 1, #pages))
   if down[w.button] then
-    if not wheel.open then wheel.open, wheel.sel, wheel.t = true, 0, 0 end
+    if not wheel.open then wheel.open, wheel.sel, wheel.t, wheel.l1, wheel.r1 = true, 0, 0, down.l1, down.r1 end
     wheel.t = wheel.t + dt
     if sqrt(rawX*rawX + rawY*rawY) > 0.55 then
       -- slot 1 is up, then clockwise
       wheel.sel = floor(atan2(rawX, rawY) / (math.pi / 4) + 0.5) % 8 + 1
     end
+    local used = {}
+    if #pages > 1 then
+      for _, turn in ipairs({{"l1", -1}, {"r1", 1}}) do
+        local n, step = turn[1], turn[2]
+        if n ~= w.button then
+          if down[n] and not wheel[n] then
+            page = (page - 1 + step) % #pages + 1
+            wheel.turned = true
+          end
+          wheel[n] = down[n]
+          if down[n] then used[n], down[n] = true, false end
+        end
+      end
+    end
+    pageOf[w], wheel.page, wheel.pages = page, page, pages
     down[w.button] = false
-    return
+    return nil, false, used
   end
   if not wheel.open then return end
-  wheel.open = false
-  if wheel.sel > 0 then return w.slots[wheel.sel], false end
-  return nil, wheel.t < 0.25
+  local turned = wheel.turned
+  wheel.open, wheel.turned = false, false
+  if wheel.sel > 0 then return pages[page].slots[wheel.sel], false end
+  return nil, wheel.t < 0.25 and not turned
 end
 
 function F.wheelState() return wheel.open and wheel or nil end
@@ -111,32 +133,17 @@ end
 -- src: the input that started it, for "while held"
 function F.startMacro(m, src)
   if not m then return end
-  local mode = m.mode or "once"
-  if mode == "toggle" then
+  if (m.mode or "once") == "toggle" then
     for i, run in ipairs(F.macros) do
       if run.m == m then table.remove(F.macros, i) return end
     end
   end
-  F.macros[#F.macros+1] = {m=m, at=0, src=src, left=m.repeats or 1}
+  F.macros[#F.macros+1] = Macro.start(m, src)
 end
 
-function F.playMacros(out, held, dt)
+function F.playMacros(out, io, dt)
   for i = #F.macros, 1, -1 do
-    local run = F.macros[i]
-    local m = run.m
-    local mode = m.mode or "once"
-    run.at = run.at + dt * (m.speed or 1)
-    local cur
-    for _, ev in ipairs(m.events) do if ev.at <= run.at then cur = ev end end
-    if cur then
-      for _, n in ipairs(cur.pads) do out.btn[n] = true end
-      for _, k in ipairs(cur.keys) do out.keys[k] = true end
-    end
-    if run.at >= max(m.length, 0.03) then
-      local again = mode == "toggle" or (mode == "hold" and run.src and held[run.src])
-      if mode == "once" then run.left = run.left - 1; again = run.left > 0 end
-      if again then run.at = 0 else table.remove(F.macros, i) end
-    end
+    if not Macro.advance(F.macros[i], out, dt, io) then table.remove(F.macros, i) end
   end
 end
 

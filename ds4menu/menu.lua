@@ -8,6 +8,8 @@ local Learn = require("ds4menu.learn")
 local Lang = require("ds4menu.lang")
 local H = require("ds4menu.hud")
 local buildPages = require("ds4menu.pages")
+local buildMacros = require("ds4menu.macroui")
+local Macro = require("ds4menu.macro")
 local extra
 
 local M = {}
@@ -34,6 +36,9 @@ local function row(label, value, help, t)
 end
 local function segments(value, list, names)
   if #list < 2 or #list > 3 then return nil end
+  local length = 0
+  for _, v in ipairs(list) do length = length + #Lang.tr((names and names[v]) or tostring(v)) end
+  if length > 44 then return nil end
   local out = {index=1}
   for i, v in ipairs(list) do
     out[i] = (names and names[v]) or tostring(v)
@@ -41,15 +46,42 @@ local function segments(value, list, names)
   end
   return out
 end
-local function choice(label, tbl, key, list, names, help)
-  local function step(d)
-    local i = 1
-    for k, v in ipairs(list) do if v == tbl[key] then i = k end end
-    tbl[key] = list[(i - 1 + d) % #list + 1]; dirty()
+-- a list that opens under the row; Cross picks, Circle closes
+local function openDropdown(items, index, set)
+  local screen = {popup=true, dropdown=true, anchor=tween.anchor or 200}
+  screen.rows = function()
+    local r = {}
+    for i, name in ipairs(items) do
+      r[i] = row(name, "", nil, {current=i == index, select=function() pop(); set(i) end})
+    end
+    return r
   end
-  return row(label, (names and names[tbl[key]]) or tostring(tbl[key]), help,
-    {left=function() step(-1) end, right=function() step(1) end, select=function() step(1) end, arrows=true, field=key,
-     segments=segments(tbl[key], list, names)})
+  push(screen)
+  cursor[screen] = math.max(1, index)
+end
+
+local function dropdownRow(label, value, help, items, index, set)
+  return row(label, value, help, {dropdown=true, select=function() openDropdown(items, index, set) end})
+end
+
+local function choice(label, tbl, key, list, names, help)
+  local index, items = 1, {}
+  for i, v in ipairs(list) do
+    items[i] = (names and names[v]) or tostring(v)
+    if v == tbl[key] then index = i end
+  end
+  local value = (names and names[tbl[key]]) or tostring(tbl[key])
+  local function set(i) tbl[key] = list[i]; dirty() end
+  local parts = segments(tbl[key], list, names)
+  if not parts then
+    local r = dropdownRow(label, value, help, items, index, set)
+    r.field = key
+    return r
+  end
+  -- few short options are all visible, so left and right switch between them
+  local function step(d) set((index - 1 + d) % #list + 1) end
+  return row(label, value, help, {left=function() step(-1) end, right=function() step(1) end,
+    select=function() step(1) end, arrows=true, field=key, segments=parts})
 end
 local function number(label, tbl, key, lo, hi, step, help, unit)
   local function add(d)
@@ -86,6 +118,7 @@ local function describe(b)
   elseif b.t == "keyboard" then s = "On-screen keyboard"
   elseif b.t == "crosshair" then s = "Show / hide crosshair"
   elseif b.t == "display" then s = "Show / hide input display"
+  elseif b.t == "battery" then s = "Show / hide battery"
   elseif b.t == "message" then s = "Say: " .. (A.data.global.messages[b.i] or "?")
   elseif b.t == "wheel" then s = b.d > 0 and "Wheel up" or "Wheel down"
   elseif b.t == "macro" then s = P().macros[b.i] and P().macros[b.i].name or "Missing macro"
@@ -133,7 +166,7 @@ local kinds = {
   {name="Mouse button", value="mouse"}, {name="Mouse wheel", value="wheel"}, {name="Macro", value="macro"},
   {name="Switch profile", value="profile"}, {name="On-screen keyboard", value="keyboard"},
   {name="Show / hide crosshair", value="crosshair"}, {name="Quick message", value="message"},
-  {name="Show / hide input display", value="display"}, {name="Disabled", value="none"},
+  {name="Show / hide input display", value="display"}, {name="Show / hide battery", value="battery"}, {name="Disabled", value="none"},
 }
 
 -- choose what an action does; calls set(binding)
@@ -141,7 +174,7 @@ local function pickAction(set, noDefault, noMacro)
   local list = {}
   for _, k in ipairs(kinds) do if not (noDefault and k.value == "default") and not (noMacro and k.value == "macro") then list[#list+1] = k end end
   listScreen("What should it do?", list, function(t)
-    if t == "default" or t == "none" or t == "keyboard" or t == "crosshair" or t == "display" then set({t=t})
+    if t == "default" or t == "none" or t == "keyboard" or t == "crosshair" or t == "display" or t == "battery" then set({t=t})
     elseif t == "message" then
       local items = {}
       for i, m in ipairs(A.data.global.messages) do items[#items+1] = {name=m, value=i} end
@@ -211,6 +244,7 @@ end
 
 ---------------------------------------------------------------- name entry
 local letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_ "
+local titleChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -.,!?+ÄÖÜäöüß"
 local function nameEntry(initial, done, set, limit)
   push({kind="text", title="Name", text=initial, pos=1, done=done, letters=set or letters, limit=limit or 24})
 end
@@ -238,7 +272,7 @@ local function renameRefs(old, new)
 end
 
 ---------------------------------------------------------------- recorders
-local function recordMacro()
+local function recordMacro(done)
   local rec = {kind="record", title="Recording macro", hint="Play it on the controller or keyboard. Press PS to stop.",
     t=0, events={}, last="", armed=false}
   rec.tick = function(down, dt)
@@ -259,11 +293,10 @@ local function recordMacro()
     if down.ps or rec.t > 20 or #rec.events > 300 then
       pop()
       if #rec.events > 0 then
-        local m = P().macros
         local tail = rec.events[#rec.events]
         local idle = #tail.pads == 0 and #tail.keys == 0
-        m[#m+1] = {mode="once", repeats=1, speed=1, name="Macro " .. (#m + 1), events=rec.events, length=(idle and tail.at or rec.t) + 0.03}; dirty()
-      else status = "Nothing was pressed, so no macro was saved." end
+        done(rec.events, (idle and tail.at or rec.t) + 0.03)
+      else status = "Nothing was pressed, so nothing was added." end
     end
   end
   push(rec)
@@ -496,27 +529,6 @@ function pages.Gyro()
   }
 end
 
-function pages.Macros()
-  local p = P()
-  local r = {row("Record a macro", "", "Records controller buttons and keyboard keys with their timing, up to 20 seconds.", {select=recordMacro})}
-  for i, m in ipairs(p.macros) do
-    r[#r+1] = row(m.name, string.format("%.1f s", m.length), "Cross: edit. Square: delete. Assign it on the Buttons tab.",
-      {select=function() extra.macroEditor(m) end,
-       square=function()
-         table.remove(p.macros, i)
-         local function fix(b)
-           if b.t == "macro" then
-             if b.i == i then b.t, b.i = "none", nil elseif b.i > i then b.i = b.i - 1 end
-           end
-         end
-         for _, e in pairs(p.bindings) do for _, b in pairs(e) do fix(b) end end
-         for _, c in ipairs(p.combos) do fix(c.action) end
-         for _, h in ipairs(p.holds) do fix(h.action) end
-         dirty()
-       end})
-  end
-  return r
-end
 
 local function comboRows(r, list, scope)
   for i, c in ipairs(list) do
@@ -559,15 +571,18 @@ local function lightRows()
   for _, c in ipairs(colors) do
     if c[2] == p.led.r and c[3] == p.led.g and c[4] == p.led.b then current = c[1] end
   end
-  local function color(d)
-    local i = 1
-    for k, c in ipairs(colors) do if c[1] == current then i = k end end
-    local c = colors[(i - 1 + d) % #colors + 1]
+  local names, index = {}, 1
+  for i, c in ipairs(colors) do
+    names[i] = c[1]
+    if c[1] == current then index = i end
+  end
+  local function pick(i)
+    local c = colors[i]
     p.led = {r=c[2], g=c[3], b=c[4]}; dirty()
     if E.pad then E.pad.setLed(c[2], c[3], c[4]) end
   end
   return {
-    row("Lightbar colour", current, "Each profile has its own colour.", {left=function() color(-1) end, right=function() color(1) end, arrows=true}),
+    dropdownRow("Lightbar colour", current, "Each profile has its own colour.", names, index, pick),
     number("Red", p.led, "r", 0, 255, 5), number("Green", p.led, "g", 0, 255, 5), number("Blue", p.led, "b", 0, 255, 5),
     number("Player light", p, "player", 1, 4, 1),
     flag("Rumble", p, "rumble", "Game vibration on or off."),
@@ -756,9 +771,7 @@ pages["Keyboard"] = function()
     choice("Layout", kb, "layout", {"QWERTY","QWERTZ","AZERTY"}),
     choice("Open position", kb, "position", positions),
     number("Width", kb, "size", 30, 100, 5, "Share of the screen width.", " %"),
-    number("Offset X", kb, "x", -2000, 2000, 10), number("Offset Y", kb, "y", -2000, 2000, 10),
-    flag("Move with right stick", kb, "stickMove"),
-    number("Background", kb, "bg", 80, 255, 5),
+    number("Offset X", kb, "x", -2000, 2000, 10, "The right stick also moves the open keyboard."), number("Offset Y", kb, "y", -2000, 2000, 10),
     flag("Accent page (US International)", kb, "accents", "Needs the US International layout in Windows."),
     row("Preview on screen", "", "Hides the menu so you can see where it opens.", {select=function()
       push({kind="preview", of="keyboard", title="Keyboard preview"}) end}),
@@ -781,8 +794,10 @@ pages["Crosshair"] = function()
   for i, col in ipairs(crossColors) do
     if col[2] == c.r and col[3] == c.g and col[4] == c.b then index = i end
   end
-  local function color(d)
-    local col = crossColors[(math.max(index, d < 0 and 1 or 0) - 1 + d) % #crossColors + 1]
+  local colourNames = {}
+  for i, col in ipairs(crossColors) do colourNames[i] = col[1] end
+  local function pick(i)
+    local col = crossColors[i]
     c.r, c.g, c.b = col[2], col[3], col[4]; dirty()
   end
   local r = {
@@ -791,8 +806,7 @@ pages["Crosshair"] = function()
     row("Edit custom design", "", "Draw your own with the editor.", {arrow=true, select=function() editCrosshair(false) end}),
     row("Customise this style", "", "Opens the editor starting from the style above. Saving replaces the custom design.",
       {arrow=true, select=function() editCrosshair(true) end}),
-    row("Colour", index > 0 and crossColors[index][1] or "Custom", "",
-      {arrows=true, left=function() color(-1) end, right=function() color(1) end}),
+    dropdownRow("Colour", index > 0 and crossColors[index][1] or "Custom", "", colourNames, index, pick),
     number("Red", c, "r", 0, 255, 5), number("Green", c, "g", 0, 255, 5), number("Blue", c, "b", 0, 255, 5),
     number("Opacity", c, "a", 25, 255, 5), number("Size", c, "size", 1, 100, 1),
     number("Gap", c, "gap", 0, 60, 1), number("Thickness", c, "thickness", 1, 12, 1),
@@ -891,13 +905,16 @@ end
 ---------------------------------------------------------------- input
 do
   local newPages
-  newPages, extra = buildPages({
+  local ui = {
     row=row, choice=choice, number=number, flag=flag, push=push, pop=pop, popup=popup, dirty=dirty, P=P,
     describe=describe, pickAction=pickAction, pickKey=pickKey, listScreen=listScreen, captureCombo=captureCombo,
-    textEntry=nameEntry, calibrate=calibrate, languageRow=languageRow, promptRow=promptRow, openRow=openRow,
+    textEntry=nameEntry, calibrate=calibrate, titleChars=titleChars, dropdownRow=dropdownRow, record=recordMacro,
+    cursorOf=function(sc) return cursor[sc] or 1 end, setCursor=function(sc, i) cursor[sc] = i end, languageRow=languageRow, promptRow=promptRow, openRow=openRow,
     app=function() return A end, state=function() return lastState or state end,
     status=function(msg) status = msg end, resetCursor=function(sc) cursor[sc], scroll[sc] = 1, 1 end,
-  })
+  }
+  newPages, extra = buildPages(ui)
+  newPages.Macros = buildMacros(ui)
   for name, fn in pairs(newPages) do pages[name] = fn end
 end
 M.describe = describe
@@ -995,6 +1012,28 @@ function M.update(s, down, dt)
   end
   if screen and screen.kind == "preview" then
     if hit.circle or hit.cross or hit.ps then pop() return end
+    if screen.of == "keyboard" then
+      local kb = A.data.kb
+      local rx, ry = (s.axes.rx or 0) / 32767, (s.axes.ry or 0) * E.upSign / 32767
+      if math.abs(rx) < 0.25 then rx = (hit.right and 1 or 0) - (hit.left and 1 or 0) end
+      if math.abs(ry) < 0.25 then ry = (hit.up and 1 or 0) - (hit.down and 1 or 0) end
+      local step = math.max(0, dt) * 600
+      if hit.up or hit.down or hit.left or hit.right then step = 20 end
+      if rx ~= 0 or ry ~= 0 then
+        kb.x, kb.y = math.floor(kb.x + rx * step + 0.5), math.floor(kb.y - ry * step + 0.5)
+        dirty()
+      end
+    end
+    if screen.of == "battery" then
+      local c = A.data.battery
+      local dx = (hit.right and 10 or 0) - (hit.left and 10 or 0)
+      local dy = (hit.down and 10 or 0) - (hit.up and 10 or 0)
+      if c.corner == "topright" or c.corner == "bottomright" then dx = -dx end
+      if c.corner == "bottomleft" or c.corner == "bottomright" then dy = -dy end
+      c.x, c.y = math.max(0, c.x + dx), math.max(0, c.y + dy)
+      if hit.square then c.x, c.y = 30, 30 end
+      if dx ~= 0 or dy ~= 0 or hit.square then dirty() end
+    end
     if screen.of == "display" then
       local c = A.data.display
       c.x = math.max(0, c.x + ((hit.right and 1 or 0) - (hit.left and 1 or 0)) * 20)
@@ -1062,13 +1101,18 @@ function M.update(s, down, dt)
     if hit.up then i = (i - 2) % n + 1; status = nil end
     if hit.down then i = i % n + 1; status = nil end
     -- long lists: left / right jump a page
-    if sc and not rows[i].arrows and #rows > 10 then
+    if sc and not rows[i].arrows and not rows[i].dropdown and #rows > 10 then
       if hit.left then i = math.max(1, i - 10) end
       if hit.right then i = math.min(n, i + 10) end
     end
   end
   cursor[key] = i
   local r = rows[i]
+  if sc and sc.l1 and (hit.l1 or hit.r1) then
+    if hit.l1 then sc.l1() else sc.r1() end
+    return
+  end
+  if sc and sc.options and hit.options then sc.options() return end
   if not sc and hit.left and not (r and r.arrows) then focus = "side" return end
   if r and r.rumbleTest and E.pad then
     local v = down.cross and 200 or 0
@@ -1306,6 +1350,36 @@ local function drawPadViz()
   text(312, 134, "Press anything to test it.", 13, muted)
 end
 
+-- the macro as bars over time, one line per button it uses
+local function drawMacroViz(sc, selected, accent)
+  local lanes, length = Macro.timeline(sc.viz.m)
+  round(294, 90, 850, 176, 3, card)
+  text(312, 98, "Timeline", 14, muted)
+  local total = string.format("%.2f s", length)
+  text(1126 - width(total, 14), 98, total, 14, muted)
+  local x0, w = 446, 680
+  local span = math.max(length, 0.2)
+  local shown = math.min(#lanes, 6)
+  for i = 1, shown do
+    local lane, y = lanes[i], 120 + (i - 1) * 23
+    text(312, y, fit(lane.name, 13, 126), 13)
+    round(x0, y + 4, w, 10, 2, {23,29,37})
+    for _, bar in ipairs(lane) do
+      local a, b = math.min(bar[1], span), math.min(bar[2], span)
+      round(x0 + w * a / span, y + 2, math.max(3, w * (b - a) / span), 14, 2, accent)
+    end
+  end
+  if #lanes == 0 then text(x0, 160, "Add a step to see it here.", 15, muted) end
+  if #lanes > shown then text(312, 250, "+" .. (#lanes - shown), 12, muted) end
+  if sc.previewAt then
+    sc.previewAt = sc.previewAt + frame
+    if sc.previewAt > length then sc.previewAt = nil
+    else
+      C({244,245,248}); overlay.fillRect(X(x0 + w * sc.previewAt / span), Y(116), S(2), S(140))
+    end
+  end
+end
+
 local function drawTriggerViz(viz, key, accent)
   local c, s = viz.cfg, lastState or state
   local raw = s.triggers[viz.side] or 0
@@ -1411,7 +1485,7 @@ local function drawRow(r, y, on, accent, step)
   elseif (r.value or "") ~= "" then
     local v = fit(r.value, 16, 400)
     local w = width(v, 16)
-    if r.arrows then -- dropdown box
+    if r.arrows or r.dropdown then -- dropdown box
       local bw = w + 58
       round(right - bw, y + 13, bw, 34, 3, on and {80,87,100} or {58,63,73})
       text(right - bw + 14, y + 20, v, 16)
@@ -1422,7 +1496,10 @@ local function drawRow(r, y, on, accent, step)
       labelRoom = right - w - 16 - x
     end
   end
-  if described(r) then
+  if r.disabled then
+    text(x, y + 9, fit(r.label, 17, labelRoom), 17, {104,110,120})
+    text(x, y + 35, fit(r.help or "", 13, math.min(labelRoom, 520)), 13, {90,96,106})
+  elseif described(r) then
     text(x, y + 9, fit(r.label, 17, labelRoom), 17)
     text(x, y + 35, fit(r.help, 13, math.min(labelRoom, 520)), 13, muted)
   else
@@ -1510,11 +1587,17 @@ function M.draw()
 
   local top = stack[#stack]
   if top and top.kind == "preview" then
-    if top.of == "display" then H.input(A.data.display, lastState or state, p.led, E.upSign)
+    if top.of == "battery" then
+      local b = H.battery_reading(lastState or state) or {level=8, percentage=80}
+      local c = {}
+      for key, v in pairs(A.data.battery) do c[key] = v end
+      c.when = "always"
+      H.battery(c, b, p.led, ui.anim, ui.bg)
+    elseif top.of == "display" then H.input(A.data.display, lastState or state, p.led, E.upSign)
     elseif top.of == "keyboard" then Keyboard.drawPreview(A.keyboardSettings())
     else Crosshair.draw(p.crosshair, math.floor(w / 2) + p.crosshair.x, math.floor(h / 2) + p.crosshair.y) end
-    local hint = top.of == "keyboard" and "Keyboard preview.  Circle: back"
-      or top.of == "display" and "D-pad: move   Square: reset   Circle: done"
+    local hint = top.of == "keyboard" and "Right stick or D-pad: move   Circle: done"
+      or (top.of == "display" or top.of == "battery") and "D-pad: move   Square: reset   Circle: done"
       or "D-pad: move   Square: center   Circle: done"
     local tw = math.floor(Style.width(hint, 18))
     Style.round(math.floor(w/2 - tw/2) - 20, 24, tw + 40, 44, 22, 23, 29, 37, 240)
@@ -1664,8 +1747,9 @@ function M.draw()
     local i = math.max(1, math.min(cursor[key] or 1, math.max(#rows, 1)))
     local previewing = sc and sc.preview
     local viz = sc and sc.viz
-    local visible = viz and 4 or previewing and 6 or 8
-    local listY = viz and 338 or 90
+    local macro = viz and viz.kind == "macro"
+    local visible = macro and 5 or viz and 4 or previewing and 6 or 8
+    local listY = macro and 276 or viz and 338 or 90
     local top = scroll[key] or 1
     if i < top then top = i end
     if i >= top + visible then top = i - visible + 1 end
@@ -1679,6 +1763,7 @@ function M.draw()
       local selected = rows[i] and rows[i].field
       if viz.kind == "stick" then drawStickViz(viz, selected, accent)
       elseif viz.kind == "pad" then drawPadViz()
+      elseif viz.kind == "macro" then drawMacroViz(sc, rows[i], accent)
       else drawTriggerViz(viz, selected, accent) end
     end
     overlay.pushClip(X(290), Y(listY), S(866), S(visible * 64 - 4))
@@ -1687,6 +1772,7 @@ function M.draw()
     for n = first, last do
       local r, y = rows[n], rowY(n)
       drawRow(r, y, n == i and not inSide, accent, step)
+      if n == i then tween.anchor = y end
     end
     overlay.popClip()
     if #rows > visible then
@@ -1709,9 +1795,11 @@ function M.draw()
       else
         list = {{{"dpad"},"Move"},{{"cross"}, rows[i] and rows[i].options and "Load" or "Select"},{{"circle"}, sc and "Back" or "Sections"}}
         local r = rows[i]
-        if r and r.square then list[#list+1] = {{"square"}, r.options and "Options" or "Delete / reset"} end
+        if r and r.square then list[#list+1] = {{"square"}, (r.options and "Options") or r.squareLabel or "Delete / reset"} end
       end
-      list[#list+1] = {{"ps"}, "Close menu"}
+      if sc and sc.l1 then list[#list+1] = {{"l1","r1"}, sc.l1Label} end
+    if sc and sc.options then list[#list+1] = {{"options"}, sc.optionsLabel} end
+    list[#list+1] = {{"ps"}, "Close menu"}
       prompts(list)
     end
   end
@@ -1720,7 +1808,43 @@ function M.draw()
   ox, oy = baseX, baseY
 
   if not pop_ then tween.popup, tween.pop = nil, nil end
-  if pop_ then
+  if pop_ and pop_.dropdown then
+    if tween.popup ~= pop_ then tween.popup, tween.pop, tween.popsel, tween.droptop = pop_, nil, nil, 1 end
+    local grow = ease("pop", 1, 0, 24)
+    local rows = pop_.rows()
+    local i = math.max(1, math.min(cursor[pop_] or 1, #rows))
+    local visible = math.min(9, #rows)
+    local first = tween.droptop or 1
+    if i < first then first = i end
+    if i >= first + visible then first = i - visible + 1 end
+    tween.droptop = first
+    local boxW = 220
+    for _, r in ipairs(rows) do boxW = math.max(boxW, width(r.label, 16) + 56) end
+    boxW = math.min(boxW, 460)
+    local boxH = visible * 40 + 8
+    local x, y = 1126 - boxW, pop_.anchor + 50
+    if y + boxH > 712 then y = math.max(8, pop_.anchor - boxH + 12) end
+    round(0, 0, 1180, 720, 4, {0,0,0}, math.floor(80 * grow))
+    overlay.pushClip(X(x - 2), Y(y - 2), S(boxW + 4), S((boxH + 4) * grow))
+    round(x - 2, y - 2, boxW + 4, boxH + 4, 3, {12,15,20})
+    round(x, y, boxW, boxH, 3, {52,58,69})
+    local sel = ease("popsel", i - first, nil, 26)
+    C({84,92,108}); overlay.fillRect(X(x + 4), Y(y + 4 + sel * 40), S(boxW - 8), S(40))
+    for n = first, first + visible - 1 do
+      local r, ry = rows[n], y + 4 + (n - first) * 40
+      if r.current then C(accent); overlay.fillRect(X(x + 8), Y(ry + 10), S(4), S(20)) end
+      text(x + 22, ry + 9, fit(r.label, 16, boxW - 40), 16, r.current and accent or white)
+    end
+    overlay.popClip()
+    if #rows > visible then text(x + boxW - 60, y + boxH + 4, i .. " / " .. #rows, 12, muted) end
+    round(294, 668, 850, 44, 3, {23,29,37})
+    local px = 296
+    for _, pr in ipairs({{"cross","Choose"},{"circle","Back"}}) do
+      icon(D.file(pr[1]), px, 672, 28)
+      text(px + 34, 675, pr[2], 15, muted)
+      px = px + 58 + width(pr[2], 15)
+    end
+  elseif pop_ then
     if tween.popup ~= pop_ then tween.popup, tween.pop, tween.popsel = pop_, nil, nil end
     local grow = ease("pop", 1, 0, 20)
     local rows = pop_.rows()

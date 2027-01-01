@@ -30,8 +30,9 @@ local function picture(path, cx, cy, size, alpha)
   overlay.image(path, floor(cx - size / 2 + 0.5), floor(cy - size / 2 + 0.5), floor(size + 0.5), floor(size + 0.5), alpha)
 end
 
--- actions: the eight slots; labels: their names
-function H.wheel(w, actions, labels, led, fade)
+-- page: the slots shown; labels: title or action name of each slot
+function H.wheel(w, page, labels, led, fade)
+  local actions = page.slots
   local sw, sh = overlay.size()
   local k = max(0.6, sh / 1080)
   local cx, cy = floor(sw / 2), floor(sh / 2)
@@ -63,9 +64,28 @@ function H.wheel(w, actions, labels, led, fade)
     local shade = action and (on and alpha or floor(alpha * 0.82)) or floor(alpha * 0.3)
     if action and action.t == "pad" then
       picture(D.icon(action.b), x, y - 10 * unit, 46 * unit, fade)
-      centred(D.label(action.b), x, y + 30 * unit, font, 120 * unit, shade)
+      centred(labels[i] == "Pad: " .. D.label(action.b) and D.label(action.b) or labels[i], x, y + 30 * unit, font, 120 * unit, shade)
     else
       centred(action and labels[i] or "+", x, y, font, 126 * unit, shade)
+    end
+  end
+  local count = #(w.pages or {})
+  if count > 1 then -- which page, and how to turn it
+    local font = max(9, floor(17 * unit))
+    local y = cy + 306 * unit
+    local name = page.name ~= "" and page.name or ("Page " .. w.page)
+    local text = Style.fit(name, font, 220 * unit)
+    local tw = Style.width(text, font)
+    local half = max(tw / 2 + 56 * unit, 110 * unit)
+    Style.round(cx - half, y - 6 * unit, half * 2, 52 * unit, 10 * unit, 23, 29, 37, floor(240 * fade))
+    overlay.color(244, 245, 248, alpha)
+    Style.text(cx - tw / 2, y - 2 * unit, text, font)
+    picture(D.file("l1"), cx - half + 24 * unit, y + 14 * unit, 30 * unit, fade)
+    picture(D.file("r1"), cx + half - 24 * unit, y + 14 * unit, 30 * unit, fade)
+    for i = 1, count do
+      if i == w.page then overlay.color(r, g, b, alpha) else overlay.color(90, 98, 112, alpha) end
+      local d = max(2, floor(8 * unit))
+      overlay.fillEllipse(floor(cx + (i - (count + 1) / 2) * 16 * unit - d / 2), floor(y + 30 * unit), d, d)
     end
   end
   local chosen = w.sel > 0 and labels[w.sel]
@@ -201,6 +221,61 @@ function H.input(cfg, s, led, upSign)
       Style.text(cx + 6 * k + Style.width(cell[1] .. "  ", size), y + m + artH + 8 * k, cell[2], size)
       cx = cx + cw
     end
+  end
+end
+
+---------------------------------------------------------------- battery
+-- nil when the controller reports no level
+function H.battery_reading(s)
+  local b = s and s.battery
+  if b and b.level ~= nil and b.percentage ~= nil then return b end
+end
+
+function H.battery(cfg, b, led, anim, bg)
+  if cfg.when == "low" and not b.low then return end
+  if cfg.when == "charging" and not (b.low or b.charging) then return end
+  local sw, sh = overlay.size()
+  local k = max(0.6, sh / 1080) * cfg.size / 100
+  local pct = max(0, min(100, b.percentage))
+  local label = cfg.percent and (floor(pct + 0.5) .. "%") or ""
+  local font = max(8, floor(18 * k + 0.5))
+  local w = (cfg.percent and 126 or 66) * k
+  local h = 38 * k
+  local right = cfg.corner == "topright" or cfg.corner == "bottomright"
+  local bottom = cfg.corner == "bottomleft" or cfg.corner == "bottomright"
+  local x = max(0, min(sw - w, right and sw - w - cfg.x or cfg.x))
+  local y = max(0, min(sh - h, bottom and sh - h - cfg.y or cfg.y))
+  local now = runtime.now() / 1000
+  Style.round(x, y, w, h, 4 * k, 23, 29, 37, bg)
+  local r, g, bl = 244, 245, 248
+  if b.charging or b.full then r, g, bl = 90, 210, 110
+  elseif b.low then r, g, bl = 235, 80, 70
+  elseif pct <= 30 then r, g, bl = 255, 170, 50 end
+  local bx, by, bw, bh = x + 10 * k, y + 10 * k, 40 * k, 18 * k
+  local alpha = 255
+  if anim and b.low and not b.charging then alpha = floor(150 + 105 * (0.5 + 0.5 * math.cos(now * 4))) end
+  -- outline and contact
+  overlay.color(r, g, bl, alpha)
+  Style.fill(bx, by, bw, 2 * k)
+  Style.fill(bx, by + bh - 2 * k, bw, 2 * k)
+  Style.fill(bx, by, 2 * k, bh)
+  Style.fill(bx + bw - 2 * k, by, 2 * k, bh)
+  Style.fill(bx + bw, by + 5 * k, 4 * k, bh - 10 * k)
+  local level = pct / 100
+  if anim and b.charging and not b.full then level = level + (1 - level) * ((now * 0.8) % 1) end
+  Style.fill(bx + 4 * k, by + 4 * k, (bw - 8 * k) * level, bh - 8 * k)
+  if b.charging then -- lightning bolt
+    local cx, cy = bx + bw / 2, by + bh / 2
+    overlay.color(255, 255, 255)
+    overlay.lineWidth(max(1, floor(3 * k)))
+    overlay.line(floor(cx + 3 * k), floor(cy - 11 * k), floor(cx - 4 * k), floor(cy + 2 * k))
+    overlay.line(floor(cx - 4 * k), floor(cy + 2 * k), floor(cx + 3 * k), floor(cy - 1 * k))
+    overlay.line(floor(cx + 3 * k), floor(cy - 1 * k), floor(cx - 4 * k), floor(cy + 11 * k))
+    overlay.lineWidth(1)
+  end
+  if label ~= "" then
+    overlay.color(244, 245, 248)
+    Style.text(x + 62 * k, y + (h - font) / 2 - 3 * k, label, font)
   end
 end
 

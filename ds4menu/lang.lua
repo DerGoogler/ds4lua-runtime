@@ -419,6 +419,146 @@ Save and close|Speichern und schließen
 Discard changes|Änderungen verwerfen
 Keep editing|Weiter bearbeiten
 Normal click|Normaler Klick
+Cross: edit. Square: clear.|Kreuz: bearbeiten. Viereck: leeren.
+Cross: edit. Square: more options.|Kreuz: bearbeiten. Viereck: mehr Optionen.
+How long this step lasts.|Wie lange dieser Schritt dauert.
+Press|Drücken
+Hold down|Halten
+Release|Loslassen
+Wait|Warten
+Move stick|Stick bewegen
+Pull trigger|Trigger ziehen
+Move mouse|Maus bewegen
+Scroll wheel|Mausrad
+Type text|Text tippen
+Wait for button|Auf Taste warten
+Repeat from here|Ab hier wiederholen
+End of repeat|Ende der Wiederholung
+Menu action|Menü-Aktion
+Press buttons or keys, then release them.|Tasten drücken und wieder loslassen.
+Press and keep holding until released.|Drücken und halten bis zum Loslassen.
+Release what is held.|Gehaltenes loslassen.
+Do nothing for a while.|Kurz nichts tun.
+Push a stick in a direction.|Stick in eine Richtung drücken.
+Trigger L2 or R2 part of the way.|L2 oder R2 teilweise ziehen.
+Pull L2 or R2 part of the way.|L2 oder R2 teilweise ziehen.
+Move the mouse pointer.|Mauszeiger bewegen.
+Turn the mouse wheel.|Mausrad drehen.
+Type a line of text.|Eine Textzeile tippen.
+Pause until you press or release a button.|Warten, bis du eine Taste drückst oder loslässt.
+Runs the steps up to End of repeat several times.|Wiederholt die Schritte bis zum Ende mehrmals.
+Closes a repeat block.|Schließt einen Wiederholblock.
+Keyboard, crosshair, overlays or profile switch.|Tastatur, Fadenkreuz, Overlays oder Profilwechsel.
+Edit step|Schritt bearbeiten
+Step type|Schritt-Art
+Buttons and keys|Tasten
+What this step uses.|Was dieser Schritt nutzt.
+Everything|Alles
+everything|alles
+Add mouse button|Maustaste hinzufügen
+Clear buttons|Tasten leeren
+(nothing yet)|(noch nichts)
+Direction|Richtung
+0 is up, 90 is right.|0 ist oben, 90 rechts.
+Strength|Stärke
+Trigger|Trigger
+Pull|Zug
+Horizontal|Horizontal
+Vertical|Vertikal
+Pixels, positive is right.|Pixel, positiv ist rechts.
+Pixels, positive is down.|Pixel, positiv ist unten.
+Ticks|Schritte
+Text|Text
+Typed one key at a time.|Wird Taste für Taste getippt.
+Press Enter first|Zuerst Eingabe drücken
+Opens the chat in many games.|Öffnet in vielen Spielen den Chat.
+Press Enter after|Danach Eingabe drücken
+Until it is|Bis sie
+Pressed|Gedrückt
+Released|Losgelassen
+Give up after|Abbrechen nach
+0 waits forever.|0 wartet ewig.
+Times|Anzahl
+The steps up to End of repeat run this often.|So oft laufen die Schritte bis zum Ende.
+Add a step|Schritt hinzufügen
+A macro holds at most 200 steps.|Ein Makro hat höchstens 200 Schritte.
+Move up|Nach oben
+Move down|Nach unten
+Insert step before|Davor einfügen
+Insert step after|Danach einfügen
+Playback settings|Wiedergabe-Einstellungen
+Loop while held needs a button or hold action.|„Beim Halten“ braucht eine Taste oder Halteaktion.
+Random timing|Zufälliges Timing
+Varies every duration by up to this much.|Variiert jede Dauer um bis zu diesen Wert.
+Stop button|Stopp-Taste
+Pressing it ends the macro at once.|Drücken beendet das Makro sofort.
++  Add step|+  Schritt hinzufügen
+Buttons, waits, sticks, mouse, text, repeats and more.|Tasten, Pausen, Sticks, Maus, Text, Wiederholungen.
+Record steps|Schritte aufnehmen
+Adds what you play on the controller or keyboard.|Fügt an, was du spielst oder tippst.
+Mode, repeats, speed, random timing and stop button.|Modus, Wiederholungen, Tempo, Zufall, Stopp-Taste.
+Preview|Vorschau
+Runs the timeline above without pressing anything.|Spielt die Zeitleiste ab, ohne etwas zu drücken.
+Takes back the last change to the steps.|Nimmt die letzte Änderung zurück.
+Nothing to undo.|Nichts rückgängig zu machen.
+Empty macro|Leeres Makro
+Start with no steps.|Ohne Schritte beginnen.
+Press a button|Taste drücken
+One short press.|Ein kurzer Druck.
+Double tap|Doppeltipp
+Two quick presses.|Zwei schnelle Drücke.
+Long press|Langer Druck
+Holds a button for a second.|Hält eine Taste eine Sekunde.
+Rapid fire|Schnellfeuer
+Presses R2 again and again.|Drückt R2 immer wieder.
+Button combo|Tastenkombination
+Two buttons together.|Zwei Tasten gleichzeitig.
+Sprint|Sprint
+Pushes the left stick up and clicks it.|Linken Stick nach vorn und klicken.
+Chat message|Chatnachricht
+Types a line in the game chat.|Tippt eine Zeile in den Spielchat.
+New macro|Neues Makro
++  New macro|+  Neues Makro
+Build it step by step, or start from a template.|Schritt für Schritt oder aus einer Vorlage.
+Edit|Bearbeiten
+Timeline|Zeitleiste
+Add a step to see it here.|Füge einen Schritt hinzu.
+Move step|Schritt schieben
+Page|Seite
+Nothing was pressed, so nothing was added.|Nichts gedrückt, nichts hinzugefügt.
+Wheel page|Radialmenü-Seite
+Page name|Seitenname
+Shown under the wheel. L1 / R1 switch pages.|Steht unter dem Rad. L1 / R1 wechseln Seiten.
+Title|Titel
+Shown on the wheel instead of the action, for example "Toggle thermal scope".|Steht statt der Aktion auf dem Rad.
+What happens when you let go on this slice.|Was beim Loslassen auf diesem Feld passiert.
+Clear slot|Feld leeren
++  Add page|+  Seite hinzufügen
+Up to five pages.|Bis zu fünf Seiten.
+Delete this page|Diese Seite löschen
+Pages and actions|Seiten und Aktionen
+Up to five pages of eight. L1 / R1 switch them while the wheel is open.|Fünf Seiten zu acht. L1 / R1 wechseln bei offenem Rad.
+DS4Lua draws at up to 30.|DS4Lua zeichnet höchstens 30.
+Language, prompts, menu button and sticks.|Sprache, Symbole, Menütaste und Sticks.
+Move window|Fenster schieben
+Battery overlay|Akku-Anzeige
+Show battery|Akku anzeigen
+Draws the controller battery on screen while you play.|Zeigt den Controller-Akku beim Spielen.
+When to show|Wann anzeigen
+Charging or low|Beim Laden oder schwach
+Only when low|Nur bei schwachem Akku
+Corner|Ecke
+Show percentage|Prozent anzeigen
+Warn when low|Bei schwachem Akku warnen
+A short popup when the controller reports a low battery.|Kurze Meldung, wenn der Controller einen schwachen Akku meldet.
+Distance from the chosen corner. Move it with the D-pad.|Abstand zur Ecke. Mit dem Steuerkreuz verschieben.
+Current reading|Aktueller Wert
+No data|Keine Daten
+DS4Lua reports no battery level for this controller.|DS4Lua meldet für diesen Controller keinen Akkustand.
+Shows the controller battery on screen.|Zeigt den Controller-Akku auf dem Bildschirm.
+Show / hide battery|Akku-Anzeige ein/aus
+The right stick also moves the open keyboard.|Der rechte Stick verschiebt auch die offene Tastatur.
+Right stick or D-pad: move   Circle: done|Rechter Stick oder Steuerkreuz: schieben   Kreis: fertig
 Match button prompts|Wie die Tastensymbole
 Which controller is drawn.|Welcher Controller gezeichnet wird.
 Background panel|Hintergrundfläche
@@ -697,6 +837,7 @@ local patterns = {
   {"^(.*) hold$", "%s halten"},
   {"^Only works while (.*) is loaded%.$", "Gilt nur, wenn %s geladen ist."},
   {"^(.*) loaded%.$", "%s geladen."},
+  {"^Delete page (%d+)%?$", "Seite %s löschen?"},
   {"^Delete (.*)%?$", "%s löschen?"},
   {"^(.*) Square: delete%.$", "%s Viereck: löschen."},
   {"^Hold two or more buttons%. (.*)$", "Zwei oder mehr Tasten halten. %s"},
@@ -709,6 +850,13 @@ local patterns = {
   {"^(%d+%.%d s), (%d+) changes$", "%s, %s Änderungen"},
   {"^Macro (%d+)$", "Makro %s"},
   {"^Say: (.*)$", "Sagen: %s"},
+  {"^Page (%d+) of (%d+)$", "Seite %s von %s"},
+  {"^Page (%d+)$", "Seite %s"},
+  {"^(%d+) steps  %-  (.*)$", "%s Schritte  -  %s"},
+  {"^Wait until (.*) is released$", "Warten bis %s losgelassen"},
+  {"^Wait until (.*) is pressed$", "Warten bis %s gedrückt"},
+  {"^(.-)  (%d+°)  (%d+%%)$", "%s  %s  %s"},
+  {"^Controller battery low %((%d+)%%%)$", "Controller-Akku schwach (%s%%)"},
   {"^(%d+) selected$", "%s gewählt"},
   {"^From (.-) into (.-)%.$", "Von %s nach %s."},
   {"^The chosen parts of (.*) are replaced%.$", "Die gewählten Teile von %s werden ersetzt."},

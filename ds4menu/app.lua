@@ -13,7 +13,7 @@ local H = require("ds4menu.hud")
 
 local A = {open=false, renamed={}, deleted={}}
 local combo, started, comboWas, toast, toastT = nil, false, false, nil, 0
-local toastAge, kbAge, wheelAge = 0, 0, 0
+local toastAge, wheelAge, wasLow = 0, 0, false
 local temporaryProfile, temporaryButton
 
 function A.profile() return A.data.profiles[A.data.active] end
@@ -83,6 +83,7 @@ function A.keyboardSettings()
   for k, v in pairs(A.data.kb) do s[k] = v end
   s.accent = {Style.accent(A.profile().led)}
   s.font = Style.font
+  s.bg, s.anim = A.data.ui.bg, A.data.ui.anim
   return s
 end
 
@@ -92,10 +93,15 @@ function A.finishSetup()
   A.snapshot = S.copy(A.data)
 end
 
+function A.say(text, chat, send)
+  F.say(text, chat, send, A.data.kb.layout == "QWERTZ")
+end
+
 function A.init(openCombo)
   combo = openCombo
   A.combo = openCombo
   A.data = S.load()
+  E.say = A.say
   Learn.load()
   E.upSign = A.data.upSign or -1
   M.init(A, E)
@@ -121,7 +127,6 @@ function A.step(dt)
   comboWas = all
   toastT = math.max(0, toastT - dt)
   toastAge = toastAge + dt
-  kbAge = Keyboard.isActive() and kbAge + dt or 0
 
   if pressed then
     if not A.open then
@@ -144,10 +149,19 @@ function A.step(dt)
 
   if Keyboard.isActive() then
     -- the game gets nothing while typing; stick down counts as positive for the panel
-    local view = {buttons=down, gyro=state.gyro,
+    local view = {buttons=down,
       axes={rx=state.axes.rx or 0, ry=-(state.axes.ry or 0) * E.upSign}}
     Keyboard.run(view, dt, A.keyboardSettings())
-    if not Keyboard.isActive() then E.block(down) end
+    if not Keyboard.isActive() then
+      E.block(down)
+      -- it opens again where it was left
+      local mx, my = Keyboard.offset()
+      if mx ~= 0 or my ~= 0 then
+        local kb = A.data.kb
+        kb.x, kb.y = math.floor(kb.x + mx), math.floor(kb.y + my)
+        A.dirty = true
+      end
+    end
     return
   end
 
@@ -165,6 +179,13 @@ function A.step(dt)
   local request, tempRequest, tempButton = E.update(state, effective, dt,
     A.data.global.combos, A.data.global.comboPriority)
   H.effects(E.pad, effective, state, dt)
+  -- one warning each time the controller reports a low battery
+  local reading = H.battery_reading(state)
+  local low = reading and reading.low == true and reading.charging ~= true
+  if low and not wasLow and A.data.battery.warn then
+    toast, toastT, toastAge = "Controller battery low (" .. math.floor(reading.percentage + 0.5) .. "%)", 4, 0
+  end
+  wasLow = low
   local act = E.signal
   E.signal = nil
   local signal = act and act.t
@@ -175,6 +196,9 @@ function A.step(dt)
     end
   elseif signal == "display" then
     A.data.display.on = not A.data.display.on
+    A.dirty = true
+  elseif signal == "battery" then
+    A.data.battery.on = not A.data.battery.on
     A.dirty = true
   elseif signal == "keyboard" then
     E.neutral()
@@ -214,22 +238,22 @@ local function render()
     local w, h = overlay.size()
     Crosshair.draw(c, math.floor(w / 2) + c.x, math.floor(h / 2) + c.y)
   end
-  if Keyboard.isActive() then
-    local kb = A.keyboardSettings()
-    local t = A.data.ui.anim and math.min(1, kbAge / 0.18) or 1
-    kb.y = kb.y + math.floor((1 - t) * (1 - t) * 120)
-    Keyboard.draw(kb)
-  end
+  if Keyboard.isVisible() then Keyboard.draw(A.keyboardSettings()) end
+  local battery = A.data.battery
+  local reading = H.battery_reading(state)
+  if battery.on and reading then H.battery(battery, reading, shown.led, A.data.ui.anim, A.data.ui.bg) end
   local wheel = F.wheelState()
   if wheel then
+    local page = shown.wheel.pages[wheel.page] or shown.wheel.pages[1]
     local labels = {}
     for i = 1, 8 do
-      local a = shown.wheel.slots[i]
-      if a then labels[i] = M.describe(a) end
+      local a = page.slots[i]
+      local title = page.titles[i]
+      if a then labels[i] = (title and title ~= "") and title or M.describe(a) end
     end
     local now = runtime.now()
     if wheelAge == 0 then wheelAge = now end
-    H.wheel(wheel, shown.wheel.slots, labels, shown.led, A.data.ui.anim and math.min(1, (now - wheelAge) / 140) or 1)
+    H.wheel(wheel, page, labels, shown.led, A.data.ui.anim and math.min(1, (now - wheelAge) / 140) or 1)
   else wheelAge = 0 end
   local ind, led = A.data.ind, A.profile().led
   if ind.show then Style.rings(E.indicators(temporaryProfile or A.profile(), ind.delay), ind, led, A.data.ui.bg) end

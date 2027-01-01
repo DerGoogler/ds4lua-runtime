@@ -127,7 +127,7 @@ function D.newProfile(name)
     touch={mouse=false, sens=1.0, swipe=300, zones=false},
     gyro={mode="passthrough", activation="always", button="l2", sens=12, fullDps=250, invertX=false, invertY=false},
     led={r=0, g=90, b=255}, player=1, rumble=true, turboMs=60,
-    wheel={button="none", stick="rs", slots={}},
+    wheel={button="none", stick="rs", pages={{name="", slots={}, titles={}}}},
     sniper={button="none", factor=0.4, mode="hold", left=false, send=false},
     flick={pixels=6000, time=0.1, threshold=0.9},
     tilt={on=false, range=45, deadzone=3, invert=false, recentre="none"},
@@ -140,6 +140,9 @@ D.colors = {{"Blue",0,90,255},{"Red",255,20,20},{"Green",0,220,80},{"Orange",255
   {"Purple",150,40,255},{"Pink",255,40,160},{"Cyan",0,210,230},{"White",255,255,255}}
 
 -- settings shared by all profiles
+function D.newBattery()
+  return {on=false, when="always", corner="topright", x=30, y=30, size=100, percent=true, warn=true}
+end
 function D.newDisplay() return {on=false, type="edge", x=30, y=30, size=100, opacity=240, background=true, values=false} end
 function D.newKeyboard()
   return {layout="QWERTY", position="Center", size=55, x=0, y=0, bg=235, accents=false, stickMove=false}

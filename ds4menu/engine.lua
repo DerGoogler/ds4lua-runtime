@@ -210,7 +210,7 @@ function E.indicators(p, delay)
 end
 
 -- returns "next", "prev" or a profile name when a binding asks for a switch
-local screenActions = {keyboard=true, crosshair=true, display=true, message=true}
+local screenActions = {battery=true, keyboard=true, crosshair=true, display=true, message=true}
 local function signal(a)
   if screenActions[a.t] then E.signal = a end
 end
@@ -229,8 +229,9 @@ function E.update(s, p, dt, globalCombos, comboPriority)
   -- radial wheel and sniper button take their buttons first
   local raw = {ls={s.axes.lx or 0, s.axes.ly or 0}, rs={s.axes.rx or 0, s.axes.ry or 0}}
   local side_ = p.wheel.stick
-  local chosen, tapWheel = F.wheel(p, down, raw[side_][1] / 32767, raw[side_][2] * E.upSign / 32767, dt)
+  local chosen, tapWheel, paging = F.wheel(p, down, raw[side_][1] / 32767, raw[side_][2] * E.upSign / 32767, dt)
   local wheelOpen = F.wheelState() ~= nil
+  if paging then for n in pairs(paging) do blocked[n] = true end end
   local sniping = F.sniper(p, down)
   if tapWheel then taps[p.wheel.button] = 0.06 end
   if chosen then
@@ -365,7 +366,17 @@ function E.update(s, p, dt, globalCombos, comboPriority)
   end
 
   -- macros, wheel actions and quick messages
-  F.playMacros(out, physicalDown, dt)
+  -- sticks, triggers and mouse movement a macro asks for
+  out.stick, out.trig, out.mx, out.my = {}, {}, 0, 0
+  F.playMacros(out, {
+    held=function(n) return physicalDown[n] == true end,
+    say=function(step) if E.say then E.say(step.text, step.chat, step.send) end end,
+    typing=F.typing,
+    scroll=function(n) mouse.scroll(n * p.mouse.wheel) end,
+    action=function(name)
+      if name == "next" or name == "prev" then request = name else E.signal = {t=name} end
+    end,
+  }, dt)
   for i = #shots, 1, -1 do
     local shot = shots[i]
     playBinding(shot.b, out)
@@ -437,6 +448,13 @@ function E.update(s, p, dt, globalCombos, comboPriority)
       end
     end
   end
+
+  for side, v in pairs(out.stick) do
+    local px = side == "ls" and "l" or "r"
+    axes[px .. "x"], axes[px .. "y"] = v[1], v[2]
+  end
+  for n, v in pairs(out.trig) do trig[n] = math.max(trig[n] or 0, v) end
+  mx, my = mx + out.mx, my + out.my
 
   -- touchpad as mouse
   if p.touch.mouse then mx, my = mx + tdx * p.touch.sens, my + tdy * p.touch.sens end

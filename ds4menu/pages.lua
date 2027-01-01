@@ -20,21 +20,74 @@ return function(ui)
   ------------------------------------------------------------ radial wheel
   local directions = {"Up","Up right","Right","Down right","Down","Down left","Left","Up left"}
 
+  local MAX_PAGES = 5
+
+  local function slotScreen(page, i)
+    push({title=directions[i], rows=function()
+      local a, title = page.slots[i], page.titles[i]
+      return {
+        row("Title", title or "None", "Shown on the wheel instead of the action, for example \"Toggle thermal scope\".",
+          {select=function()
+            ui.textEntry(title or "", function(v) page.titles[i] = v ~= "" and v or nil; dirty() end, ui.titleChars, 28)
+          end}),
+        row("Action", a and describe(a) or "Empty", "What happens when you let go on this slice.", {select=function()
+          ui.pickAction(function(v)
+            if v.t == "default" or v.t == "none" then page.slots[i] = nil else page.slots[i] = v end; dirty()
+          end, true)
+        end}),
+        row("Clear slot", "", nil, {select=function() page.slots[i], page.titles[i] = nil, nil; dirty(); pop() end}),
+      }
+    end})
+  end
+
+  local function pagesScreen()
+    local screen
+    local function count() return #P().wheel.pages end
+    local function turn(d) screen.page = (screen.page - 1 + d) % count() + 1 end
+    screen = {title="Wheel page", page=1, l1Label="Page", l1=function() turn(-1) end, r1=function() turn(1) end}
+    screen.rows = function()
+      local w = P().wheel
+      screen.page = math.max(1, math.min(screen.page, #w.pages))
+      local n, page = screen.page, w.pages[screen.page]
+      screen.title = "Page " .. n .. " of " .. #w.pages
+      local r = {row("Page name", page.name ~= "" and page.name or "None", "Shown under the wheel. L1 / R1 switch pages.",
+        {select=function()
+          ui.textEntry(page.name, function(v) page.name = v; dirty() end, ui.titleChars, 20)
+        end})}
+      for i = 1, 8 do
+        local a, title = page.slots[i], page.titles[i]
+        local value = a and describe(a) or "Empty"
+        if title then value = title .. "  -  " .. value end
+        r[#r+1] = row(directions[i], value, "Cross: edit. Square: clear.",
+          {select=function() slotScreen(page, i) end, square=function() page.slots[i], page.titles[i] = nil, nil; dirty() end})
+      end
+      if #w.pages < MAX_PAGES then
+        r[#r+1] = row("+  Add page", "", "Up to five pages.", {select=function()
+          table.insert(w.pages, n + 1, {name="", slots={}, titles={}}); screen.page = n + 1; dirty()
+        end})
+      end
+      if #w.pages > 1 then
+        r[#r+1] = row("Delete this page", "", nil, {select=function()
+          popup("Delete page " .. n .. "?", function()
+            return {row("Cancel", "", nil, {select=pop}), row("Delete", "", nil, {select=function()
+              pop(); table.remove(w.pages, n); dirty()
+            end})}
+          end)
+        end})
+      end
+      return r
+    end
+    push(screen)
+  end
+
   pages["Radial wheel"] = function()
     local w = P().wheel
-    local r = {
+    return {
       buttonChoice("Wheel button", w, "button", "Hold it, aim with a stick, let go. A short tap still sends the button."),
       choice("Aim with", w, "stick", {"rs","ls"}, {rs="Right stick", ls="Left stick"}),
+      row("Pages and actions", #w.pages .. " / " .. MAX_PAGES, "Up to five pages of eight. L1 / R1 switch them while the wheel is open.",
+        {select=pagesScreen}),
     }
-    for i = 1, 8 do
-      local a = w.slots[i]
-      r[#r+1] = row(directions[i], a and describe(a) or "Empty", "Cross: choose. Square: clear.",
-        {select=function() ui.pickAction(function(v)
-          if v.t == "default" or v.t == "none" then w.slots[i] = nil else w.slots[i] = v end; dirty()
-        end, true) end,
-         square=function() w.slots[i] = nil; dirty() end})
-    end
-    return r
   end
 
   ------------------------------------------------------------ aim and motion
@@ -112,10 +165,7 @@ return function(ui)
           end
         end
         for _, p in ipairs(A().data.profiles) do
-          for _, e in pairs(p.bindings) do for _, b in pairs(e) do fix(b) end end
-          for _, c in ipairs(p.combos) do fix(c.action) end
-          for _, h in ipairs(p.holds) do fix(h.action) end
-          for _, a in pairs(p.wheel.slots) do fix(a) end
+          S.eachAction(p, nil, fix)
         end
         for _, c in ipairs(g.combos) do fix(c.action) end
         dirty()
@@ -187,6 +237,39 @@ return function(ui)
     end})
   end
 
+  local function batteryScreen()
+    push({title="Battery overlay", shared=true, rows=function()
+      local c = A().data.battery
+      local b = H.battery_reading(ui.state())
+      return {
+        flag("Show battery", c, "on", "Draws the controller battery on screen while you play."),
+        choice("When to show", c, "when", {"always","charging","low"},
+          {always="Always", charging="Charging or low", low="Only when low"}),
+        choice("Corner", c, "corner", {"topleft","topright","bottomleft","bottomright"},
+          {topleft="Top left", topright="Top right", bottomleft="Bottom left", bottomright="Bottom right"}),
+        number("Size", c, "size", 60, 200, 5, nil, " %"),
+        flag("Show percentage", c, "percent"),
+        flag("Warn when low", c, "warn", "A short popup when the controller reports a low battery."),
+        row("Position on screen", c.x .. ", " .. c.y, "Distance from the chosen corner. Move it with the D-pad.", {select=function()
+          push({kind="preview", of="battery", title="Battery overlay"}) end}),
+        row("Add shortcut", "", "Shows or hides it. Works in every profile.", {select=function()
+          ui.captureCombo(function(buttons)
+            local g = A().data.global
+            g.combos[#g.combos+1] = {buttons=buttons, action={t="battery"}}; dirty()
+          end)
+        end}),
+        row("Current reading", b and (math.floor(b.percentage + 0.5) .. "%") or "No data", "Live value."),
+      }
+    end})
+  end
+
+  local function batteryRow()
+    if not H.battery_reading(ui.state()) then
+      return row("Battery overlay", "No data", "DS4Lua reports no battery level for this controller.", {disabled=true})
+    end
+    return row("Battery overlay", A().data.battery.on and "On" or "Off", "Shows the controller battery on screen.", {select=batteryScreen})
+  end
+
   local function diagnosticsScreen()
     push({title="Diagnostics", shared=true, rows=function()
       local st = H.stats
@@ -207,6 +290,7 @@ return function(ui)
     return {
       row("Backup and restore", "", "Three slots for all your settings.", {arrow=true, select=backupScreen}),
       row("Input display", A().data.display.on and "On" or "Off", "An on-screen controller for recordings.", {select=displayScreen}),
+      batteryRow(),
       row("Diagnostics", "", "Input rate and draw time.", {arrow=true, select=diagnosticsScreen}),
     }
   end
@@ -225,10 +309,7 @@ return function(ui)
   -- every action in a profile that can point at a macro
   local function actions(p)
     local list = {}
-    for _, e in pairs(p.bindings) do for _, a in pairs(e) do list[#list+1] = a end end
-    for _, c in ipairs(p.combos) do list[#list+1] = c.action end
-    for _, h in ipairs(p.holds) do list[#list+1] = h.action end
-    for _, a in pairs(p.wheel.slots) do list[#list+1] = a end
+    S.eachAction(p, nil, function(a) list[#list+1] = a end)
     return list
   end
 
@@ -301,91 +382,6 @@ return function(ui)
     end
     if #items == 0 then ui.status("There is no other profile to copy from.") return end
     ui.listScreen("Copy from which profile?", items, function(source) chooseParts(source, target) end)
-  end
-
-  ------------------------------------------------------------ macro editor
-  local modes = {once="Play", toggle="Loop until pressed again", hold="Loop while held"}
-
-  -- stored as start times; edited as a list of steps with durations
-  local function toSteps(m)
-    local steps = {}
-    for i, e in ipairs(m.events) do
-      local after = m.events[i+1] and m.events[i+1].at or m.length
-      steps[i] = {pads=e.pads, keys=e.keys, time=math.max(0.01, math.floor((after - e.at) * 100 + 0.5) / 100)}
-    end
-    return steps
-  end
-  local function store(m, steps)
-    local at, events = 0, {}
-    for i, s in ipairs(steps) do
-      events[i] = {at=at, pads=s.pads, keys=s.keys}
-      at = at + s.time
-    end
-    m.events, m.length = events, at
-    dirty()
-  end
-  local function stepName(s)
-    local n = {}
-    for _, b in ipairs(s.pads) do n[#n+1] = D.label(b) end
-    for _, k in ipairs(s.keys) do n[#n+1] = D.keyName(k) end
-    return #n > 0 and table.concat(n, " + ") or "Pause"
-  end
-
-  local function stepScreen(m, index)
-    push({title="Macro step", rows=function()
-      local steps = toSteps(m)
-      local s = steps[index]
-      if not s then return {row("Step removed", "", nil, {select=pop})} end
-      local function save() store(m, steps) end
-      local duration = number("Duration", s, "time", 0.01, 5, 0.01, nil, " s")
-      local left, right = duration.left, duration.right
-      duration.bar.owner = m
-      duration.left = function() left(); save() end
-      duration.right = function() right(); save() end
-      return {
-        row("Pressed", stepName(s), "What this step holds down."),
-        duration,
-        row("Add controller button", "", nil, {select=function()
-          local items = {}
-          for _, n in ipairs(D.padButtons) do items[#items+1] = {name=D.label(n), value=n, icon=D.icon(n)} end
-          ui.listScreen("Controller button", items, function(v)
-            local pads = S.copy(s.pads); pads[#pads+1] = v; s.pads = pads; save() end)
-        end}),
-        row("Add keyboard key", "", nil, {select=function()
-          ui.pickKey(function(k) local keys = S.copy(s.keys); keys[#keys+1] = k; s.keys = keys; save() end)
-        end}),
-        row("Clear this step", "", "Makes it a pause.", {select=function() s.pads, s.keys = {}, {}; save() end}),
-        row("Insert a pause after", "", nil, {select=function()
-          table.insert(steps, index + 1, {pads={}, keys={}, time=0.1}); save() end}),
-        row("Duplicate step", "", nil, {select=function() table.insert(steps, index + 1, S.copy(s)); save() end}),
-        row("Delete step", "", nil, {select=function()
-          if #steps == 1 then ui.status("A macro needs at least one step.") return end
-          table.remove(steps, index); save(); pop()
-        end}),
-      }
-    end})
-  end
-
-  function extra.macroEditor(m)
-    m.mode, m.repeats, m.speed = m.mode or "once", m.repeats or 1, m.speed or 1
-    push({title="Macro editor", rows=function()
-      local r = {
-        row("Name", m.name, nil, {select=function()
-          ui.textEntry(m.name, function(n) if n ~= "" then m.name = n; dirty() end end) end}),
-        choice("Playback", m, "mode", {"once","toggle","hold"}, modes, "While held needs a button or hold action."),
-        number("Repeat", m, "repeats", 1, 20, 1, "Only for Play.", "x"),
-        number("Speed", m, "speed", 0.25, 4, 0.25, "2 plays twice as fast.", "x"),
-      }
-      local steps = toSteps(m)
-      for i, s in ipairs(steps) do
-        r[#r+1] = row("Step " .. i, stepName(s) .. string.format("  %.2f s", s.time), "Cross: edit. Square: delete.",
-          {select=function() stepScreen(m, i) end, square=function()
-            if #steps == 1 then ui.status("A macro needs at least one step.") return end
-            table.remove(steps, i); store(m, steps)
-          end})
-      end
-      return r
-    end})
   end
 
   ------------------------------------------------------------ setup wizard

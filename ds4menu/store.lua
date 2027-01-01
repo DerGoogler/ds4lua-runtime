@@ -1,5 +1,6 @@
 -- Saves everything to %LOCALAPPDATA%\DS4Lua\ds4menu-profiles.lua
 local D = require("ds4menu.data")
+local Macro = require("ds4menu.macro")
 local S = {}
 local FILE, BACKUP = "ds4menu-profiles.lua", "ds4menu-profiles.bak.lua"
 
@@ -96,15 +97,17 @@ local function prepare(data)
     for _, h in ipairs(p.holds or {}) do
       h.output, h.turbo, h.toggle = h.output or "held", h.turbo or false, h.toggle or false
     end
-    for _, m in ipairs(p.macros or {}) do
-      m.mode, m.repeats, m.speed = m.mode or "once", m.repeats or 1, m.speed or 1
-    end
+    for _, m in ipairs(p.macros or {}) do Macro.upgrade(m) end
+    local w = p.wheel
+    if w and w.slots and not w.pages then w.pages = {{name="", slots=w.slots, titles={}}} end
+    if w then w.slots = nil end
   end
   for _, p in ipairs(data.profiles) do fill(p, D.newProfile(p.name or "Profile")) end
   data.ui = fill(data.ui or {}, D.newUi())
   data.global = fill(data.global or {}, D.newGlobal())
   data.kb = fill(data.kb or {}, D.newKeyboard())
   data.ind = fill(data.ind or {}, D.newIndicator())
+  data.battery = fill(data.battery or {}, D.newBattery())
   data.display = fill(data.display or {}, D.newDisplay())
   -- not part of the defaults: deleted messages must stay deleted
   data.global.messages = data.global.messages or {"gg", "good luck", "one moment please"}
@@ -145,6 +148,17 @@ function S.backup(n, data) return runtime.writeFile(slot(n), "return " .. ser(da
 function S.restore(n)
   local data = parse((runtime.readFile(slot(n))))
   if data then return prepare(data) end
+end
+
+-- every action stored in a profile (and the global combos, when given)
+function S.eachAction(p, globalCombos, fn)
+  for _, e in pairs(p.bindings) do for _, a in pairs(e) do fn(a) end end
+  for _, c in ipairs(p.combos) do fn(c.action) end
+  for _, h in ipairs(p.holds) do fn(h.action) end
+  for _, page in ipairs(p.wheel.pages) do
+    for i = 1, 8 do if page.slots[i] then fn(page.slots[i]) end end
+  end
+  for _, c in ipairs(globalCombos or {}) do fn(c.action) end
 end
 
 function S.copy(v)
